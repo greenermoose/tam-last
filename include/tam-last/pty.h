@@ -38,6 +38,14 @@ void tl_pty_close(struct tl_pty *p);
 int tl_pty_read_proc_comm(pid_t pid, const char *proc_root, char *out,
 	size_t cap);
 
+/* Read and sanitize <proc_root>/<pid>/cwd symlink target (proc_root NULL uses "/proc").
+ * Strips control characters and NUL-terminates within cap. Returns 0 or -1. */
+int tl_pty_read_proc_cwd(pid_t pid, const char *proc_root, char *out,
+	size_t cap);
+
+/* Foreground process group id for p->master, or -1 if unavailable. */
+pid_t tl_pty_fg_pgrp(const struct tl_pty *p);
+
 /* True when p->master has a foreground process group distinct from p->pid.
  * Writes sanitized process name (or "running command") into comm_out if non-NULL. */
 bool tl_pty_has_fg_child(const struct tl_pty *p, char *comm_out,

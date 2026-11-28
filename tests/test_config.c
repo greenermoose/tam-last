@@ -165,5 +165,17 @@ int main(int argc, char **argv)
 	CHECK(tl_config_load_string(&cfg, "[main]\nconfirm-close = bogus\n") == 0 &&
 		!cfg.confirm_close);
 
+	/* Window header bar (default true). */
+	tl_config_default(&cfg);
+	CHECK(cfg.header);
+	CHECK(tl_config_load_string(&cfg, "[main]\nheader = no\n") == 0 &&
+		!cfg.header);
+	CHECK(tl_config_load_string(&cfg, "[main]\nheader = true\n") == 0 &&
+		cfg.header);
+	CHECK(tl_config_load_string(&cfg, "[main]\nheader = 0\n") == 0 &&
+		!cfg.header);
+	CHECK(tl_config_load_string(&cfg, "[main]\nheader = bogus\n") == 0 &&
+		!cfg.header);
+
 	CHECK_DONE("test_config");
 }

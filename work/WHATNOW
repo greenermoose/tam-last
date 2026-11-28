@@ -8,9 +8,17 @@ Updated: 2026-11-28, with W22
 
 STATE
 
-  Version 0.3.1 on branch dev (Phase P4 dogfooding in progress; W22).
+  Version 0.3.2 on branch dev (Phase P4 dogfooding in progress).
   Fred has been using tam-last in place of foot since Tamlinux 0.7.0
   (2026-11-26), with foot kept installed as fallback (0.3.0 done).
+
+  Implemented and verified in 0.3.2:
+  - Client-side window header bar (src/render.c, src/main.c, src/config.c,
+    src/pty.c): theme-aware header strip (header = yes default) showing
+    live OSC 0/2 title or /proc process + cwd fallback, subtle scrollback
+    offset indicator (↑N) when scrolled back in history, and a procedural
+    top-right × icon button with hover/press feedback that routes through
+    on_close() (honoring confirm-close).
 
   Implemented and verified in 0.3.1 (W22):
   - Procedural symbols (src/font/symbols.c, include/tam-last/box.h):

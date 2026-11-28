@@ -332,6 +332,34 @@ int tl_pty_read_proc_comm(pid_t pid, const char *proc_root, char *out,
 	return w > 0 ? 0 : -1;
 }
 
+int tl_pty_read_proc_cwd(pid_t pid, const char *proc_root, char *out,
+	size_t cap)
+{
+	if (pid <= 0 || out == NULL || cap < 2)
+		return -1;
+	out[0] = '\0';
+	const char *root = (proc_root != NULL && proc_root[0] != '\0') ?
+		proc_root : "/proc";
+	char path[256];
+	int pn = snprintf(path, sizeof(path), "%s/%ld/cwd", root, (long)pid);
+	if (pn <= 0 || (size_t)pn >= sizeof(path))
+		return -1;
+	char buf[1024];
+	ssize_t n = readlink(path, buf, sizeof(buf) - 1);
+	if (n <= 0)
+		return -1;
+	buf[n] = '\0';
+	size_t w = copy_sanitized_utf8(out, cap, buf, (size_t)n);
+	return w > 0 ? 0 : -1;
+}
+
+pid_t tl_pty_fg_pgrp(const struct tl_pty *p)
+{
+	if (p == NULL || p->master < 0)
+		return -1;
+	return tcgetpgrp(p->master);
+}
+
 bool tl_pty_has_fg_child(const struct tl_pty *p, char *comm_out,
 	size_t comm_cap)
 {

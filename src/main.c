@@ -130,6 +130,13 @@ struct tl_session {
 	struct timespec status_until;
 	char applied_title[TL_TITLE_MAX];
 	bool title_check_needed;
+	/* 0.3.2 window header bar, scrollback indicator, and top-right X button. */
+	int header_h;
+	bool buf_header_dirty[2];
+	int prev_view_offset;
+	bool ptr_in_header;
+	bool ptr_on_close;
+	bool close_btn_pressed;
 };
 
 struct tl_pending_client {
@@ -224,6 +231,21 @@ static long ms_until(const struct timespec *t)
 	return ms < 0 ? 0 : ms;
 }
 
+static void mark_header_dirty(struct tl_session *a)
+{
+	a->buf_header_dirty[0] = a->buf_header_dirty[1] = true;
+}
+
+static int header_height_for(const struct tl_session *a, int win_h)
+{
+	if (!a->cfg.header || a->font == NULL)
+		return 0;
+	int hh = tl_header_height(a->font, a->pad);
+	if (win_h > 0 && win_h < hh + a->font->cell_h + 2 * a->pad)
+		return 0;
+	return hh;
+}
+
 static void sync_dirty(struct tl_session *a)
 {
 	int rows = a->term.rows;
@@ -243,6 +265,11 @@ static void sync_dirty(struct tl_session *a)
 		a->buf_progress_dirty[0] = a->buf_progress_dirty[1] = true;
 		a->term.progress_dirty = false;
 	}
+	int cur_vo = a->term.alt_screen ? 0 : a->term.view_offset;
+	if (cur_vo != a->prev_view_offset) {
+		a->prev_view_offset = cur_vo;
+		mark_header_dirty(a);
+	}
 	for (int y = 0; y < rows; y++) {
 		if (a->term.dirty_rows[y]) {
 			for (int i = 0; i < 2; i++)
@@ -253,6 +280,8 @@ static void sync_dirty(struct tl_session *a)
 	}
 	if (a->prev_cy != a->term.cy || a->prev_cx != a->term.cx ||
 	    a->prev_focused != a->focused) {
+		if (a->prev_focused != a->focused)
+			mark_header_dirty(a);
 		for (int i = 0; i < 2; i++) {
 			if (a->buf_dirty[i] == NULL)
 				continue;
@@ -287,7 +316,7 @@ static void update_ime_cursor_rect(struct tl_session *a)
 	if (!tl_window_has_text_input(&a->win))
 		return;
 	int dx = a->pad + a->term.cx * a->font->cell_w;
-	int dy = a->pad + a->term.cy * a->font->cell_h;
+	int dy = a->header_h + a->pad + a->term.cy * a->font->cell_h;
 	int dw = a->font->cell_w;
 	int dh = a->font->cell_h;
 	int32_t lx = (int32_t)(((long)dx * 120) / a->scale120);
@@ -317,6 +346,24 @@ static void draw(struct tl_session *a, bool force)
 	}
 	int idx = (b == &a->win.bufs[1]) ? 1 : 0;
 	bool full = a->buf_full[idx] || a->buf_dirty[idx] == NULL;
+	int hh = a->header_h;
+	if (hh < 0 || hh >= b->height)
+		hh = 0;
+	uint32_t *term_px = b->pixels + (size_t)hh * (size_t)b->width;
+	int term_h = b->height - hh;
+
+	bool header_drawn = false;
+	if (hh > 0 && (full || a->buf_header_dirty[idx])) {
+		int vo = a->term.alt_screen ? 0 : a->term.view_offset;
+		const char *hdr_title = a->applied_title[0] != '\0' ?
+			a->applied_title : "tam-last";
+		tl_render_header(a->font, &a->term.pal, b->pixels, b->width,
+			hh, a->pad, hdr_title, vo, a->focused,
+			a->ptr_on_close, a->close_btn_pressed);
+		a->buf_header_dirty[idx] = false;
+		header_drawn = true;
+	}
+
 	bool show_preedit = a->preedit_text != NULL &&
 		a->preedit_text[0] != '\0' &&
 		(a->term.alt_screen || a->term.view_offset == 0);
@@ -331,12 +378,12 @@ static void draw(struct tl_session *a, bool force)
 			if (y >= 0)
 				a->buf_dirty[idx][y] = true;
 	}
-	tl_render_rows(&a->term, a->font, &a->term.pal, b->pixels, b->width,
-		b->height, a->pad, a->focused, &a->sel,
+	tl_render_rows(&a->term, a->font, &a->term.pal, term_px, b->width,
+		term_h, a->pad, a->focused, &a->sel,
 		a->search.active ? &a->search : NULL, a->buf_dirty[idx], full);
 	if (a->urls.active)
-		tl_render_urls(&a->term, a->font, &a->term.pal, b->pixels,
-			b->width, b->height, a->pad, &a->urls);
+		tl_render_urls(&a->term, a->font, &a->term.pal, term_px,
+			b->width, term_h, a->pad, &a->urls);
 	if (a->search.active || a->urls.active || a->close_confirm ||
 	    a->status_active) {
 		char bar[512];
@@ -351,8 +398,8 @@ static void draw(struct tl_session *a, bool force)
 				a->close_confirm_comm : "command");
 		else
 			snprintf(bar, sizeof(bar), "%s", a->status_msg);
-		tl_render_bar(a->font, &a->term.pal, b->pixels, b->width,
-			b->height, a->pad, a->term.rows - 1, a->term.cols, bar);
+		tl_render_bar(a->font, &a->term.pal, term_px, b->width,
+			term_h, a->pad, a->term.rows - 1, a->term.cols, bar);
 		if (!full && a->buf_dirty[idx] != NULL && a->term.rows > 0)
 			a->buf_dirty[idx][a->term.rows - 1] = true;
 	}
@@ -360,7 +407,7 @@ static void draw(struct tl_session *a, bool force)
 	if (full || a->buf_progress_dirty[idx] ||
 	    a->term.progress_state != TL_PROGRESS_NONE) {
 		prog_h = tl_render_progress(&a->term, a->font, &a->term.pal,
-			b->pixels, b->width, b->height);
+			term_px, b->width, term_h);
 		a->buf_progress_dirty[idx] = false;
 	}
 	if (show_preedit) {
@@ -368,7 +415,7 @@ static void draw(struct tl_session *a, bool force)
 			a->preedit_text, a->preedit_cbeg, a->preedit_cend
 		};
 		int last_y = tl_render_preedit(&a->term, a->font, &a->term.pal,
-			b->pixels, b->width, b->height, a->pad, &pe);
+			term_px, b->width, term_h, a->pad, &pe);
 		if (last_y >= 0) {
 			a->preedit_y0 = a->term.cy;
 			a->preedit_y1 = last_y;
@@ -389,8 +436,8 @@ static void draw(struct tl_session *a, bool force)
 		for (int r = 0; r < a->keys_bar_rows; r++) {
 			const char *text = r < a->keys_count ?
 				a->keys_lines[r] : "";
-			tl_render_bar(a->font, &a->term.pal, b->pixels, b->width,
-				b->height, a->pad, a->term.rows + r,
+			tl_render_bar(a->font, &a->term.pal, term_px, b->width,
+				term_h, a->pad, a->term.rows + r,
 				a->term.cols, text);
 		}
 		a->buf_bar_dirty[idx] = false;
@@ -417,7 +464,7 @@ static void draw(struct tl_session *a, bool force)
 				break;
 			}
 			rects[nrects++] = (struct tl_rect){
-				a->pad, a->pad + y0 * ch,
+				a->pad, hh + a->pad + y0 * ch,
 				a->term.cols * cw, (y - y0) * ch
 			};
 		}
@@ -427,7 +474,7 @@ static void draw(struct tl_session *a, bool force)
 				overflow = true;
 			} else {
 				rects[nrects++] = (struct tl_rect){
-					0, a->pad + a->term.rows * ch,
+					0, hh + a->pad + a->term.rows * ch,
 					a->width, a->keys_bar_rows * ch
 				};
 			}
@@ -435,9 +482,19 @@ static void draw(struct tl_session *a, bool force)
 		if (prog_h > 0 && !overflow) {
 			if (nrects == sizeof(rects) / sizeof(rects[0])) {
 				nrects = 0;
+				overflow = true;
 			} else {
 				rects[nrects++] = (struct tl_rect){
-					0, 0, a->width, prog_h
+					0, hh, a->width, prog_h
+				};
+			}
+		}
+		if (header_drawn && !overflow) {
+			if (nrects == sizeof(rects) / sizeof(rects[0])) {
+				nrects = 0;
+			} else {
+				rects[nrects++] = (struct tl_rect){
+					0, 0, a->width, hh
 				};
 			}
 		}
@@ -536,8 +593,13 @@ static void layout(struct tl_session *a)
 	a->pad = to_device(a, a->pad_logical);
 	a->width = to_device(a, a->lw);
 	a->height = to_device(a, a->lh);
+	int old_hh = a->header_h;
+	a->header_h = header_height_for(a, a->height);
+	if (old_hh != a->header_h)
+		a->buf_full[0] = a->buf_full[1] = true;
+	int term_h = a->height - a->header_h;
 	int cols = (a->width - 2 * a->pad) / a->font->cell_w;
-	int total_rows = (a->height - 2 * a->pad) / a->font->cell_h;
+	int total_rows = (term_h - 2 * a->pad) / a->font->cell_h;
 	int bar_rows = 0;
 	if (a->keys_mode && total_rows > 1) {
 		bar_rows = total_rows - 1;
@@ -552,7 +614,7 @@ static void layout(struct tl_session *a)
 		rows = 1;
 	if (cols != a->term.cols || rows != a->term.rows) {
 		if (tl_term_resize(&a->term, cols, rows) == 0)
-			tl_pty_resize(&a->pty, cols, rows, a->width, a->height);
+			tl_pty_resize(&a->pty, cols, rows, a->width, term_h);
 	}
 }
 
@@ -562,10 +624,12 @@ static void on_configure(void *ud, int width, int height)
 	if (width <= 0 || height <= 0) {
 		int want_rows = a->term.rows +
 			(a->keys_mode ? TL_KEYS_BAR_ROWS : 0);
+		int pad_dev = to_device(a, a->pad_logical);
+		int hh = a->cfg.header ? tl_header_height(a->font, pad_dev) : 0;
 		width = to_logical(a, a->term.cols * a->font->cell_w +
-			2 * to_device(a, a->pad_logical));
-		height = to_logical(a, want_rows * a->font->cell_h +
-			2 * to_device(a, a->pad_logical));
+			2 * pad_dev);
+		height = to_logical(a, hh + want_rows * a->font->cell_h +
+			2 * pad_dev);
 	}
 	a->lw = width;
 	a->lh = height;
@@ -644,6 +708,11 @@ static void on_frame(void *ud)
 
 static void update_cursor_shape(struct tl_session *a)
 {
+	if (a->ptr_in_header) {
+		tl_window_set_cursor(&a->win, a->ptr_on_close ?
+			TL_CURSOR_SHAPE_POINTER : TL_CURSOR_SHAPE_DEFAULT);
+		return;
+	}
 	bool mouse_app = a->term.mouse_mode != TL_MOUSE_NONE &&
 		!(tl_kbd_mods(&a->kbd) & TL_MOD_SHIFT);
 	uint32_t shape = mouse_app ? TL_CURSOR_SHAPE_DEFAULT :
@@ -726,6 +795,44 @@ static void drain_osc52_read(struct tl_session *a)
 	}
 }
 
+static void format_short_cwd(const char *cwd, char *out, size_t cap)
+{
+	if (out == NULL || cap == 0)
+		return;
+	out[0] = '\0';
+	if (cwd == NULL || cwd[0] == '\0')
+		return;
+	const char *home = getenv("HOME");
+	if (home != NULL && home[0] != '\0') {
+		size_t hlen = strlen(home);
+		while (hlen > 1 && home[hlen - 1] == '/')
+			hlen--;
+		size_t clen = strlen(cwd);
+		while (clen > 1 && cwd[clen - 1] == '/')
+			clen--;
+		if (clen == hlen && strncmp(cwd, home, hlen) == 0) {
+			snprintf(out, cap, "~");
+			return;
+		}
+	}
+	size_t clen = strlen(cwd);
+	while (clen > 1 && cwd[clen - 1] == '/')
+		clen--;
+	if (clen == 1 && cwd[0] == '/') {
+		snprintf(out, cap, "/");
+		return;
+	}
+	const char *base = cwd;
+	for (size_t i = clen; i > 0; i--) {
+		if (cwd[i - 1] == '/') {
+			base = cwd + i;
+			clen -= i;
+			break;
+		}
+	}
+	snprintf(out, cap, "%.*s", (int)clen, base);
+}
+
 static void update_window_title(struct tl_session *a)
 {
 	char want[TL_TITLE_MAX];
@@ -733,14 +840,41 @@ static void update_window_title(struct tl_session *a)
 		snprintf(want, sizeof(want), "%s", a->term.title);
 	} else {
 		char fg[64];
-		bool has_fg = a->pty_open && !a->child_done &&
-			tl_pty_has_fg_child(&a->pty, fg, sizeof(fg));
-		tl_title_format_fallback(has_fg ? fg : NULL, a->term.cwd,
-			want, sizeof(want));
+		fg[0] = '\0';
+		bool has_comm = false;
+		if (a->pty_open && !a->child_done) {
+			has_comm = tl_pty_has_fg_child(&a->pty, fg, sizeof(fg));
+			if (!has_comm)
+				has_comm = tl_pty_read_proc_comm(a->pty.pid,
+					NULL, fg, sizeof(fg)) == 0;
+		}
+		char proc_cwd[512];
+		proc_cwd[0] = '\0';
+		const char *cwd = a->term.cwd;
+		if ((cwd == NULL || cwd[0] == '\0') &&
+		    a->pty_open && !a->child_done) {
+			pid_t target = tl_pty_fg_pgrp(&a->pty);
+			if (target <= 0)
+				target = a->pty.pid;
+			if (tl_pty_read_proc_cwd(target, NULL, proc_cwd,
+				    sizeof(proc_cwd)) == 0)
+				cwd = proc_cwd;
+		}
+		char short_cwd[128];
+		format_short_cwd(cwd, short_cwd, sizeof(short_cwd));
+		if (has_comm && short_cwd[0] != '\0') {
+			snprintf(want, sizeof(want), "%s \xe2\x80\x94 %s",
+				fg, short_cwd);
+		} else {
+			tl_title_format_fallback(has_comm ? fg : NULL, cwd,
+				want, sizeof(want));
+		}
 	}
 	if (strcmp(want, a->applied_title) != 0) {
 		snprintf(a->applied_title, sizeof(a->applied_title), "%s", want);
 		tl_window_set_title(&a->win, want);
+		mark_header_dirty(a);
+		a->need_draw = true;
 	}
 	a->title_check_needed = false;
 }
@@ -924,7 +1058,7 @@ static void ptr_to_cell(const struct tl_session *a, double lx, double ly,
 	double dx = lx * (double)a->scale120 / 120.0;
 	double dy = ly * (double)a->scale120 / 120.0;
 	int x = (int)((dx - a->pad) / a->font->cell_w);
-	int y = (int)((dy - a->pad) / a->font->cell_h);
+	int y = (int)((dy - (a->header_h + a->pad)) / a->font->cell_h);
 	if (x < 0)
 		x = 0;
 	if (x >= a->term.cols)
@@ -935,6 +1069,29 @@ static void ptr_to_cell(const struct tl_session *a, double lx, double ly,
 		y = a->term.rows - 1;
 	*cx = x;
 	*cy = y;
+}
+
+static bool update_header_pointer(struct tl_session *a, double lx, double ly)
+{
+	double dx = lx * (double)a->scale120 / 120.0;
+	double dy = ly * (double)a->scale120 / 120.0;
+	bool in_hdr = a->header_h > 0 && dy >= 0.0 && dy < (double)a->header_h;
+	bool on_close = false;
+	if (in_hdr) {
+		int bx = 0, by = 0, bw = 0, bh = 0;
+		tl_header_close_rect(a->width, a->header_h, &bx, &by, &bw, &bh);
+		on_close = dx >= (double)bx && dx < (double)(bx + bw) &&
+			dy >= (double)by && dy < (double)(by + bh);
+	}
+	bool changed = (in_hdr != a->ptr_in_header) ||
+		(on_close != a->ptr_on_close);
+	if (on_close != a->ptr_on_close) {
+		a->ptr_on_close = on_close;
+		mark_header_dirty(a);
+		a->need_draw = true;
+	}
+	a->ptr_in_header = in_hdr;
+	return changed;
 }
 
 static int mouse_mod_bits(const struct tl_session *a)
@@ -1304,7 +1461,7 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 static void update_hover_link(struct tl_session *a)
 {
 	uint32_t lid = 0;
-	if (a->ptr_inside) {
+	if (a->ptr_inside && !a->ptr_in_header) {
 		int row_cols = 0;
 		const struct tl_cell *row = tl_term_abs_row(&a->term,
 			view_abs_y(a, a->ptr_cy), &row_cols);
@@ -1326,30 +1483,50 @@ static void on_pointer_enter(void *ud, double x, double y)
 {
 	struct tl_session *a = ud;
 	a->ptr_inside = true;
+	bool hdr_changed = update_header_pointer(a, x, y);
 	ptr_to_cell(a, x, y, &a->ptr_cx, &a->ptr_cy);
 	update_hover_link(a);
 	update_cursor_shape(a);
+	if (hdr_changed && a->need_draw)
+		draw(a, false);
 }
 
 static void on_pointer_leave(void *ud)
 {
 	struct tl_session *a = ud;
 	a->ptr_inside = false;
+	bool was_hot = a->ptr_on_close || a->close_btn_pressed;
+	a->ptr_in_header = false;
+	a->ptr_on_close = false;
+	a->close_btn_pressed = false;
 	update_hover_link(a);
+	if (was_hot) {
+		mark_header_dirty(a);
+		draw(a, false);
+	}
 }
 
 static void on_pointer_motion(void *ud, double x, double y)
 {
 	struct tl_session *a = ud;
+	bool hdr_changed = update_header_pointer(a, x, y);
 	int cx, cy;
 	ptr_to_cell(a, x, y, &cx, &cy);
 	bool moved = (cx != a->ptr_cx || cy != a->ptr_cy);
 	a->ptr_cx = cx;
 	a->ptr_cy = cy;
+	if (hdr_changed) {
+		update_hover_link(a);
+		update_cursor_shape(a);
+		if (a->need_draw)
+			draw(a, false);
+	}
 	if (!moved)
 		return;
-	update_hover_link(a);
-	update_cursor_shape(a);
+	if (!hdr_changed) {
+		update_hover_link(a);
+		update_cursor_shape(a);
+	}
 	if (a->sel.dragging) {
 		tl_sel_update(&a->sel, &a->term, cx, view_abs_y(a, cy));
 		a->term.full_dirty = true;
@@ -1357,7 +1534,7 @@ static void on_pointer_motion(void *ud, double x, double y)
 		draw(a, false);
 		return;
 	}
-	if (mouse_reporting(a)) {
+	if (!a->ptr_in_header && mouse_reporting(a)) {
 		if (a->term.mouse_mode == TL_MOUSE_ANY ||
 		    (a->term.mouse_mode == TL_MOUSE_DRAG &&
 		     a->ptr_buttons != 0)) {
@@ -1381,6 +1558,31 @@ static void on_pointer_button(void *ud, uint32_t button, bool pressed,
 			a->ptr_buttons |= (1u << btn_idx);
 		else
 			a->ptr_buttons &= ~(1u << btn_idx);
+	}
+	if (button == TL_BTN_LEFT) {
+		if (pressed && a->ptr_in_header) {
+			if (a->ptr_on_close) {
+				a->close_btn_pressed = true;
+				mark_header_dirty(a);
+				draw(a, false);
+			}
+			return;
+		}
+		if (!pressed && a->close_btn_pressed) {
+			bool do_close = a->ptr_on_close;
+			a->close_btn_pressed = false;
+			mark_header_dirty(a);
+			if (do_close) {
+				on_close(a);
+				if (!a->closing)
+					draw(a, false);
+			} else {
+				draw(a, false);
+			}
+			return;
+		}
+	} else if (a->ptr_in_header && pressed) {
+		return;
 	}
 	if (mouse_reporting(a) && btn_idx >= 0) {
 		send_mouse(a, btn_idx, a->ptr_cx, a->ptr_cy, !pressed);
@@ -1427,7 +1629,7 @@ static void on_pointer_axis(void *ud, uint32_t axis, double value,
 	int32_t v120)
 {
 	struct tl_session *a = ud;
-	if (axis != 0)
+	if (axis != 0 || a->ptr_in_header)
 		return;
 	double step = v120 != 0 ? (double)v120 / 120.0 : value / 15.0;
 	a->axis_acc += step;
@@ -1676,8 +1878,11 @@ static int session_create(struct tl_server *srv,
 
 	a->pad = a->pad_logical;
 	int init_rows = DEFAULT_ROWS + (a->keys_mode ? TL_KEYS_BAR_ROWS : 0);
+	int init_hh = a->cfg.header ? tl_header_height(a->font, a->pad) : 0;
+	a->header_h = init_hh;
 	a->width = a->lw = DEFAULT_COLS * a->font->cell_w + 2 * a->pad_logical;
-	a->height = a->lh = init_rows * a->font->cell_h + 2 * a->pad_logical;
+	a->height = a->lh = init_hh + init_rows * a->font->cell_h +
+		2 * a->pad_logical;
 
 	const char *want_term =
 		(req->term_name != NULL && req->term_name[0] != '\0') ?
@@ -1685,7 +1890,7 @@ static int session_create(struct tl_server *srv,
 	char *const *cmd = (req->argc > 0 && req->argv != NULL) ?
 		req->argv : NULL;
 	if (tl_pty_spawn_in(&a->pty, cmd, want_term, req->cwd, req->shell,
-		    a->term.cols, a->term.rows, a->width, a->height,
+		    a->term.cols, a->term.rows, a->width, a->height - init_hh,
 		    err, errlen) != 0) {
 		tl_term_free(&a->term);
 		tl_font_cache_release(&srv->fonts, a->font);

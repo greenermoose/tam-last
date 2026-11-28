@@ -2,6 +2,8 @@
  * coverage mask in the foreground color, then combining marks and cursor. */
 #include "tam-last/render.h"
 
+#include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <wchar.h>
 
@@ -466,4 +468,217 @@ int tl_render_progress(const struct tl_term *t, const struct tl_font *f,
 	if (bar_w > 0)
 		rect(pixels, width, height, x0, 0, bar_w, strip_h, color);
 	return strip_h;
+}
+
+int tl_header_height(const struct tl_font *f, int pad)
+{
+	if (f == NULL || f->cell_h <= 0)
+		return 0;
+	int vpad = f->cell_h / 4;
+	if (vpad < 2)
+		vpad = 2;
+	if (pad > vpad)
+		vpad = pad;
+	return f->cell_h + 2 * vpad + 1;
+}
+
+void tl_header_close_rect(int width, int header_h,
+	int *x, int *y, int *w, int *h)
+{
+	int bh = header_h > 1 ? header_h - 1 : header_h;
+	if (bh < 0)
+		bh = 0;
+	int bw = bh;
+	if (width <= 0) {
+		bw = 0;
+	} else if (bw > width) {
+		bw = width;
+	}
+	if (x != NULL)
+		*x = width > bw ? width - bw : 0;
+	if (y != NULL)
+		*y = 0;
+	if (w != NULL)
+		*w = bw;
+	if (h != NULL)
+		*h = bh;
+}
+
+static int utf8_display_cols(const char *s)
+{
+	if (s == NULL)
+		return 0;
+	size_t len = strlen(s);
+	size_t pos = 0;
+	int cols = 0;
+	while (pos < len) {
+		uint32_t cp = utf8_next(s, len, &pos);
+		int w = wcwidth((wchar_t)cp);
+		if (w < 0)
+			w = 1;
+		cols += w;
+	}
+	return cols;
+}
+
+static void draw_utf8_clipped(struct tl_font *f, const char *text, int max_cols,
+	uint32_t fg, uint32_t *pixels, int width, int height, int x0, int y0)
+{
+	if (text == NULL || max_cols <= 0)
+		return;
+	int total = utf8_display_cols(text);
+	bool truncate = total > max_cols;
+	int limit = truncate && max_cols >= 2 ? max_cols - 1 : max_cols;
+	int cw = f->cell_w;
+	size_t len = strlen(text);
+	size_t pos = 0;
+	int x = 0;
+	while (pos < len && x < limit) {
+		uint32_t cp = utf8_next(text, len, &pos);
+		int w = wcwidth((wchar_t)cp);
+		if (w < 0)
+			w = 1;
+		if (w == 0)
+			continue;
+		int span = w > 1 ? 2 : 1;
+		if (x + span > limit)
+			break;
+		if (cp > ' ')
+			draw_glyph(f, cp, span, TL_STYLE_REGULAR, fg, pixels,
+				width, height, x0 + x * cw, y0);
+		x += span;
+	}
+	if (truncate && max_cols >= 2)
+		draw_glyph(f, 0x2026u, 1, TL_STYLE_REGULAR, fg, pixels,
+			width, height, x0 + x * cw, y0);
+}
+
+static void draw_close_x(uint32_t *pixels, int width, int height,
+	int bx, int by, int bw, int bh, uint32_t fg)
+{
+	if (bw < 4 || bh < 4)
+		return;
+	int dim_min = bw < bh ? bw : bh;
+	float r = (float)dim_min * 0.24f;
+	if (r < 2.5f)
+		r = 2.5f;
+	float half_thick = dim_min >= 28 ? 0.95f : 0.72f;
+	float cx = (float)bx + (float)(bw - 1) * 0.5f;
+	float cy = (float)by + (float)(bh - 1) * 0.5f;
+	int x_lo = (int)floorf(cx - r - half_thick - 1.5f);
+	int x_hi = (int)ceilf(cx + r + half_thick + 1.5f);
+	int y_lo = (int)floorf(cy - r - half_thick - 1.5f);
+	int y_hi = (int)ceilf(cy + r + half_thick + 1.5f);
+	if (x_lo < bx)
+		x_lo = bx;
+	if (x_hi >= bx + bw)
+		x_hi = bx + bw - 1;
+	if (y_lo < by)
+		y_lo = by;
+	if (y_hi >= by + bh)
+		y_hi = by + bh - 1;
+
+	/* Distance to two 45-degree segments: (-r,-r)..(r,r) and (-r,r)..(r,-r). */
+	const float inv_sqrt2 = 0.70710678f;
+	for (int py = y_lo; py <= y_hi; py++) {
+		if (py < 0 || py >= height)
+			continue;
+		uint32_t *row = pixels + (size_t)py * (size_t)width;
+		float dy = (float)py - cy;
+		for (int px = x_lo; px <= x_hi; px++) {
+			if (px < 0 || px >= width)
+				continue;
+			float dx = (float)px - cx;
+			/* Project onto each diagonal and clamp to [-r*sqrt(2), r*sqrt(2)]. */
+			float max_t = r * 1.41421356f;
+			float t1 = (dx + dy) * inv_sqrt2;
+			if (t1 < -max_t)
+				t1 = -max_t;
+			else if (t1 > max_t)
+				t1 = max_t;
+			float q1x = t1 * inv_sqrt2, q1y = t1 * inv_sqrt2;
+			float d1 = hypotf(dx - q1x, dy - q1y);
+
+			float t2 = (dx - dy) * inv_sqrt2;
+			if (t2 < -max_t)
+				t2 = -max_t;
+			else if (t2 > max_t)
+				t2 = max_t;
+			float q2x = t2 * inv_sqrt2, q2y = -t2 * inv_sqrt2;
+			float d2 = hypotf(dx - q2x, dy - q2y);
+
+			float d = d1 < d2 ? d1 : d2;
+			float cov = half_thick + 0.5f - d;
+			if (cov <= 0.0f)
+				continue;
+			unsigned a = cov >= 1.0f ? 255u : (unsigned)(cov * 255.0f + 0.5f);
+			row[px] = blend(row[px], fg, a);
+		}
+	}
+}
+
+void tl_render_header(struct tl_font *f, const struct tl_palette *pal,
+	uint32_t *pixels, int width, int header_h, int pad,
+	const char *title, int scroll_offset, bool focused,
+	bool close_hover, bool close_pressed)
+{
+	if (f == NULL || pal == NULL || pixels == NULL ||
+	    width <= 0 || header_h <= 0)
+		return;
+
+	int body_h = header_h > 1 ? header_h - 1 : header_h;
+	uint32_t bg = blend(pal->bg, pal->index[8], focused ? 140 : 65);
+	uint32_t border = focused ? pal->index[8] :
+		blend(pal->bg, pal->index[8], 160);
+
+	rect(pixels, width, header_h, 0, 0, width, body_h, bg);
+	if (header_h > 1)
+		rect(pixels, width, header_h, 0, header_h - 1, width, 1, border);
+
+	int bx = 0, by = 0, bw = 0, bh = 0;
+	tl_header_close_rect(width, header_h, &bx, &by, &bw, &bh);
+	uint32_t x_fg = focused ? pal->fg : dim(pal->fg);
+	if (close_pressed && bw > 0 && bh > 0) {
+		uint32_t pbg = blend(pal->bg, pal->index[1], 190);
+		rect(pixels, width, header_h, bx, by, bw, bh, pbg);
+		x_fg = pal->bg;
+	} else if (close_hover && bw > 0 && bh > 0) {
+		rect(pixels, width, header_h, bx, by, bw, bh, pal->index[1]);
+		x_fg = pal->bg;
+	}
+	draw_close_x(pixels, width, header_h, bx, by, bw, bh, x_fg);
+
+	int cw = f->cell_w, ch = f->cell_h;
+	if (cw <= 0 || ch <= 0)
+		return;
+	int text_x = pad > cw / 2 ? pad : cw / 2;
+	int text_y = body_h > ch ? (body_h - ch) / 2 : 0;
+	int text_right = bx - cw;
+
+	if (scroll_offset > 0) {
+		char badge[32];
+		snprintf(badge, sizeof(badge), " \xe2\x86\x91%d ", scroll_offset);
+		int bcols = utf8_display_cols(badge);
+		int badge_w = bcols * cw;
+		int badge_x = bx - cw - badge_w;
+		if (badge_x > text_x + 2 * cw) {
+			uint32_t pill_bg = blend(bg, pal->index[3], 65);
+			int pill_y = text_y > 1 ? text_y - 1 : 0;
+			int pill_h = ch + 2;
+			if (pill_y + pill_h > body_h)
+				pill_h = body_h - pill_y;
+			rect(pixels, width, header_h, badge_x, pill_y,
+				badge_w, pill_h, pill_bg);
+			draw_utf8_clipped(f, badge, bcols, pal->index[3],
+				pixels, width, header_h, badge_x, text_y);
+			text_right = badge_x - cw;
+		}
+	}
+
+	if (title != NULL && title[0] != '\0' && text_right > text_x) {
+		int max_cols = (text_right - text_x) / cw;
+		uint32_t text_fg = focused ? pal->index[15] : pal->fg;
+		draw_utf8_clipped(f, title, max_cols, text_fg,
+			pixels, width, header_h, text_x, text_y);
+	}
 }

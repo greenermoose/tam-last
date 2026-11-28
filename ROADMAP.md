@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.1` (branch `dev`)
+- **Current version:** `0.3.2` (branch `dev`)
 - **Progress:** 3 of 6 phases done (P1–P3 done; P4 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -15,7 +15,7 @@ only libc and `libtam`.
 | **P1** | 0.0.x | Foundation: Wayland client, TrueType rasterizer, VT emulation, scrollback, looks | [P1-foundation.md](plans/P1-foundation.md) | Done (2026-11-22) |
 | **P2** | 0.1.x | Key path: kitty keyboard protocol, `--keys` trace, compiled layouts, IME | [P2-key-path.md](plans/P2-key-path.md) | Done |
 | **P3** | 0.2.x | Daily parity with foot: OSCs, sync output, search, server mode, `libtam` adoption | [P3-daily-parity.md](plans/P3-daily-parity.md) | Done (2026-11-26) |
-| **P4** | 0.3.x | Dogfooding in place of foot with daily-use polish and fixes | [P4-dogfood.md](plans/P4-dogfood.md) | In progress (0.3.1) |
+| **P4** | 0.3.x | Dogfooding in place of foot with daily-use polish and fixes | [P4-dogfood.md](plans/P4-dogfood.md) | In progress (0.3.2) |
 | **P5** | 1.0.0 | Replace foot as Tamlinux's terminal (only on Fred's word) | [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md) | Planned |
 | **P6** | 1.1.x | Post-1.0 isolation and embedding: server-mode OOM scopes, headless VT boundary | [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md) | Planned |
 
@@ -76,6 +76,7 @@ Recorded on 2026-11-28:
 | --- | --- | --- |
 | **0.3.0** | Deployed in Tamlinux 0.7.0; Fred uses `tam-last` in place of `foot` (with `foot` kept as fallback) | Done (2026-11-26) |
 | **0.3.1** | Daily-use polish: procedural Powerline/git-branch/Legacy Computing symbols, OSC `9;4` progress strip, scrollback save-to-file (`Ctrl+Shift+S`), and `/proc` foreground-process close guard & sanitized fallback title | Done (2026-11-28) |
+| **0.3.2** | Client-side window header bar with live activity/title, subtle scrollback offset indicator, top-right `×` close button (`confirm-close` aware), and `header = yes|no` config | Done (2026-11-28) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase P5: The Tamlinux terminal (1.0.0) — [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md)

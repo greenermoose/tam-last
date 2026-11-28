@@ -50,4 +50,19 @@ int tl_render_preedit(const struct tl_term *t, struct tl_font *f,
 	const struct tl_palette *pal, uint32_t *pixels, int width, int height,
 	int pad, const struct tl_preedit *pe);
 
+/* Height in device pixels of the window header bar (0 if font is NULL). */
+int tl_header_height(const struct tl_font *f, int pad);
+
+/* Compute the top-right close-button rectangle in device pixels within a
+ * width x header_h header strip. */
+void tl_header_close_rect(int width, int header_h,
+	int *x, int *y, int *w, int *h);
+
+/* Draw the top window header bar with title text, optional scrollback offset
+ * indicator (when scroll_offset > 0), and top-right X close button. */
+void tl_render_header(struct tl_font *f, const struct tl_palette *pal,
+	uint32_t *pixels, int width, int header_h, int pad,
+	const char *title, int scroll_offset, bool focused,
+	bool close_hover, bool close_pressed);
+
 #endif
