@@ -4,7 +4,7 @@
 only libc and `libtam`.
 
 - **Current version:** `0.2.5` (branch `dev`)
-- **Progress:** 3 of 5 phases done (P1–P3 done; P4 next)
+- **Progress:** 3 of 6 phases done (P1–P3 done; P4 next)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -15,8 +15,9 @@ only libc and `libtam`.
 | **P1** | 0.0.x | Foundation: Wayland client, TrueType rasterizer, VT emulation, scrollback, looks | [P1-foundation.md](plans/P1-foundation.md) | Done (2026-11-22) |
 | **P2** | 0.1.x | Key path: kitty keyboard protocol, `--keys` trace, compiled layouts, IME | [P2-key-path.md](plans/P2-key-path.md) | Done |
 | **P3** | 0.2.x | Daily parity with foot: OSCs, sync output, search, server mode, `libtam` adoption | [P3-daily-parity.md](plans/P3-daily-parity.md) | Done (2026-11-26) |
-| **P4** | 0.3.x | Dogfooding in place of foot with daily-use fixes | [P4-dogfood.md](plans/P4-dogfood.md) | Planned |
+| **P4** | 0.3.x | Dogfooding in place of foot with daily-use polish and fixes | [P4-dogfood.md](plans/P4-dogfood.md) | Planned |
 | **P5** | 1.0.0 | Replace foot as Tamlinux's terminal (only on Fred's word) | [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md) | Planned |
+| **P6** | 1.1.x | Post-1.0 isolation and embedding: server-mode OOM scopes, headless VT boundary | [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md) | Planned |
 
 ## Decided
 
@@ -68,6 +69,7 @@ Fred decided these on 2026-11-17:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.0** | Packaged for Tamlinux; Fred uses `tam-last` in place of `foot` (with `foot` kept as fallback) | Planned |
+| **0.3.1** | Daily-use polish gleaned from `kwi` (consider): procedural Powerline/Legacy Computing symbols, OSC `9;4` progress, scrollback save-to-file, and `/proc` foreground-process close guard & fallback title | Planned |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | Planned |
 
 ### Phase P5: The Tamlinux terminal (1.0.0) — [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md)
@@ -75,6 +77,13 @@ Fred decided these on 2026-11-17:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **1.0.0** | `tam-last` replaces `foot` as Tamlinux's terminal (only on Fred's word) | Planned |
+
+### Phase P6: Post-1.0 isolation and embedding (1.1.x) — [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **1.1.0** | Server-mode per-window OOM/cgroup isolation (optional user scope, zero library deps) | Planned |
+| **1.1.1** | Headless VT + frame-snapshot boundary (`vt.c`/`term.c` extractable as a `libtam` module) | Planned |
 
 ## How a milestone is done
 

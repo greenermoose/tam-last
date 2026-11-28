@@ -1,0 +1,42 @@
+W21 KWI EVALUATION AND ROADMAP UPDATE
+
+Date: 2026-11-28
+AI harness: Antigravity CLI 1.5.19
+AI model: Gemini 4 Neon (Medium)
+
+GUIDANCE
+
+  Fred: "Add kwi to the list for ideas for tam-last. Take a look and add
+  your evaluation of kwi to ideas/. See if there is anything useful to
+  glean and if so, update the ROADMAP, milestones, phases, and plans for
+  tam-last."
+
+  Fred: "Three points: 1 keep as 0.3.1 milestone, 2 add plans for server
+  mode isolation and headless boundary, 3 default to consider. Plan
+  accepted. Proceed."
+
+DONE
+
+  - Added kwi (invent.kde.org/utilities/kwi.git, master, depth 1) to
+    ideas/sources, recorded commit 6168c53f and licensing in UPSTREAM.md,
+    and cloned the reference repository locally.
+  - Wrote ideas/kwi.md from source inspection and integrated its findings
+    into ideas/synthesis.md and ideas/README-ideas. All six gleaned ideas
+    default to verdict "consider".
+  - Updated ROADMAP.md, plans/README-plans, and plans/P4-dogfood.md to
+    add milestone 0.3.1 (procedural Powerline/Legacy Computing symbols,
+    OSC 9;4 progress, scrollback save-to-file, and /proc foreground-
+    process close guard and fallback title) after 0.3.0 dogfooding.
+  - Added plans/P6-polish-and-embedding.md (1.1.x) for post-1.0 server-
+    mode per-window OOM/cgroup isolation (1.1.0) and the headless VT and
+    frame-snapshot boundary (1.1.1).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Phase P4 0.3.0 (packaging and dogfooding tam-last) remains next.
+  - All kwi-gleaned items in 0.3.1 and P6 stay at "consider" until Fred
+    decides which to adopt.

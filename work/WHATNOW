@@ -3,10 +3,17 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-26, with W20
+Updated: 2026-11-28, with W21
 
 
 STATE
+
+  Evaluated KDE's kwi terminal from source (W21): added kwi to
+  ideas/sources and UPSTREAM.md, wrote ideas/kwi.md, updated
+  ideas/synthesis.md, added 0.3.1 daily-use polish items to P4, and added
+  post-1.0 P6 (plans/P6-polish-and-embedding.md) for server-mode OOM
+  isolation (1.1.0) and the headless VT/frame-snapshot boundary (1.1.1).
+  All six kwi-gleaned items default to "consider".
 
   A synthetic paste chord can override a held Right Alt on AltGr layouts
   (W19). Native terminal paste and application Ctrl+V were checked in a
@@ -70,7 +77,9 @@ NEXT
 WAITING FOR FRED
 
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
-    graphics (P3); when tam-last enters Tamlinux (P4).
+    graphics (P3); when tam-last enters Tamlinux and which 0.3.1 kwi
+    polish items to adopt (P4); server-mode OOM scope and libtam VT
+    consumer (P6).
     (Layouts stay in tam-last for now and will lift into libtam when
     tam-pane reaches P6.)
 

@@ -13,3 +13,4 @@ wezterm       https://github.com/wezterm/wezterm.git                   ~/Code/we
 libxkbcommon  https://github.com/xkbcommon/libxkbcommon.git            ~/Code/libxkbcommon  master  1
 stb           https://github.com/nothings/stb.git                      ~/Code/stb           master  1
 wayland       https://gitlab.freedesktop.org/wayland/wayland.git       ~/Code/wayland       main    1
+kwi           https://invent.kde.org/utilities/kwi.git                 ~/Code/kwi           master  1

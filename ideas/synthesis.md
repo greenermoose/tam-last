@@ -22,6 +22,8 @@ Start here. Each line points to the file with the details.
 - A fallback TrueType font compiled in, so tam-last always starts
   (`havoc.md`). (consider, P1 0.0.5)
 - Box-drawing characters drawn by code (`foot.md`). (P1, 0.0.5)
+- Procedural Powerline, git-branch, and Legacy Computing sextant/wedge
+  symbols (`kwi.md`). (consider, P4 0.3.1)
 
 ## The screen and memory
 
@@ -31,18 +33,32 @@ Start here. Each line points to the file with the details.
   (`ghostty.md`). (P1, 0.0.4)
 - Scroll damage as pixel moves; possibly foot's zero-copy buffer
   scrolling (`foot.md`). (P1, 0.0.3)
+- Save scrollback and screen output to a file (`kwi.md`). (consider,
+  P4 0.3.1)
+
+## Daily use and protocols
+
+- OSC 9;4 progress reporting with bounded state and percent (`kwi.md`).
+  (consider, P4 0.3.1)
+- Linux `/proc` foreground-process close guard and bounded, sanitized
+  fallback window title (`kwi.md`). (consider, P4 0.3.1)
 
 ## Structure
 
 - The parser and screen never touch the display (`st.md`,
-  `alacritty.md`), so they could one day be a libtam module
-  (`ghostty.md`).
+  `alacritty.md`), so they could one day be a libtam module with a
+  renderer-agnostic frame snapshot (`ghostty.md`, `kwi.md`). (consider,
+  P6 1.1.1)
 - One small configuration file (`havoc.md`), read with `tam_ini`.
 - Server mode for instant windows (`foot.md`). (P3, 0.2.3)
+- Per-window OOM/cgroup isolation for server mode without D-Bus library
+  dependencies (`kwi.md`). (consider, P6 1.1.0)
 
 ## What we leave out
 
-- GPU rendering (`kitty.md`, `ghostty.md`, `alacritty.md`): it keeps the
-  GPU awake for little gain at terminal sizes.
+- GPU rendering (`kitty.md`, `ghostty.md`, `alacritty.md`, `kwi.md`): it
+  keeps the GPU awake for little gain at terminal sizes.
+- Large GUI toolkits and frameworks (`ghostty.md`, `kwi.md`).
 - Configuration by recompiling (`st.md`), embedded scripting languages
-  (`kitty.md`, `wezterm.md`), multiplexing (`wezterm.md`).
+  (`kitty.md`, `wezterm.md`), multiplexing and tabs (`wezterm.md`,
+  `kwi.md`).

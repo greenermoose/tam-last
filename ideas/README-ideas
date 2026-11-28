@@ -56,7 +56,8 @@ IN THIS REPOSITORY
   synthesis.md gathering the best ideas by topic as the place to start.
 
   foot, havoc, st and kitty's keyboard protocol were read from source
-  on 2026-11-17 (commits in UPSTREAM.md). ghostty, alacritty and
+  on 2026-11-17 (commits in UPSTREAM.md), and kwi was read from source
+  on 2026-11-28. ghostty, alacritty and
   wezterm were looked through for their structure only; xterm and the
   Linux console are starter notes from their documentation. Notes not
   read from source say so, and are checked against source before we
