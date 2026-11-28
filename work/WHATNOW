@@ -3,83 +3,57 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W21
+Updated: 2026-11-28, with W22
 
 
 STATE
 
-  Evaluated KDE's kwi terminal from source (W21): added kwi to
-  ideas/sources and UPSTREAM.md, wrote ideas/kwi.md, updated
-  ideas/synthesis.md, added 0.3.1 daily-use polish items to P4, and added
-  post-1.0 P6 (plans/P6-polish-and-embedding.md) for server-mode OOM
-  isolation (1.1.0) and the headless VT/frame-snapshot boundary (1.1.1).
-  All six kwi-gleaned items default to "consider".
+  Version 0.3.1 on branch dev (Phase P4 dogfooding in progress; W22).
+  Fred has been using tam-last in place of foot since Tamlinux 0.7.0
+  (2026-11-26), with foot kept installed as fallback (0.3.0 done).
 
-  A synthetic paste chord can override a held Right Alt on AltGr layouts
-  (W19). Native terminal paste and application Ctrl+V were checked in a
-  private tam-pane session.
+  Implemented and verified in 0.3.1 (W22):
+  - Procedural symbols (src/font/symbols.c, include/tam-last/box.h):
+    Powerline separators (U+E0B0..E0BF, U+E0D2, U+E0D4), git-branch
+    commit graph (U+F5D0..F60D), and Unicode Legacy Computing sextants
+    and smooth mosaic wedges (U+1FB00..1FB6F).
+  - OSC 9;4 progress reporting (src/osc.c, src/term.c, src/render.c,
+    src/main.c): bounded states 0..4 and percent 0..100, cleared on RIS,
+    rendered as a thin top-edge strip in palette colors with zero
+    animation timers.
+  - Scrollback save-to-file (src/term.c, src/main.c): Ctrl+Shift+S dumps
+    scrollback and visible screen as UTF-8 to
+    $XDG_STATE_HOME/tam-last/tam-last-YYYYMMDD-HHMMSS.txt (mode 0600,
+    O_EXCL) with brief bottom-bar confirmation.
+  - Linux /proc foreground-process close guard and sanitized fallback
+    title (src/pty.c, src/config.c, src/main.c): confirm-close = yes
+    default warns on first close when a foreground child is running;
+    fallback title shows "<comm> - tam-last" or "<cwd> - tam-last" when
+    no OSC 0/2 title is set.
 
-  Version 0.2.5 on branch dev (W18): onto libtam's shared code. Sending a
-  selection no longer blocks the terminal on a slow reader; base64, the
-  URL opener, the IPC listener (now with a peer-uid check) and locale
-  setup use libtam. make test and make sanitize pass.
-
-  Version 0.2.4 on branch dev (W17):
-  - Honoured wl_keyboard.modifiers depressed bits in include/tam-last/keys.h,
-    src/keys/keymap.c, and src/main.c so synthetic chords (Hyprland
-    send_key_state, wtype) work without leaking physically held Meta, and
-    aligned Shift+Insert (CLIPBOARD paste) and Ctrl+Insert (CLIPBOARD copy)
-    with Tamlinux terminal conventions.
-  - Verified make test (test_keys 270, version 0.2.4, headless tam-pane)
-    and make sanitize (ASan/UBSan) pass with zero warnings.
-
-  Version 0.2.3 on branch dev (Phase P3 complete; Fred accepted 0.2.3 on
-  2026-11-23, W16). Implemented and verified:
-  - Shared Wayland display & multi-window layer (include/tam-last/window.h,
-    src/window.c, include/tam-last/proto.h, src/wl/proto.c): split
-    tl_display (one Wayland connection, globals, seat focus routing for
-    keyboard/pointer/IME, clipboard/primary selection, repeat info) from
-    per-window tl_window (surfaces, toplevels, viewports, fractional scale,
-    SHM buffers, clean per-window Wayland object destruction).
-  - Shared font cache (include/tam-last/font.h, src/font/font.c):
-    reference-counted tl_font_cache keyed by font paths, point size, and
-    dpi with warm LRU retention (up to 8 unreferenced entries) so new
-    windows reuse mapped TTF files, sibling/fallback faces, and glyph
-    masks immediately.
-  - Multi-window PTY isolation (include/tam-last/pty.h, src/pty.c):
-    tl_pty_spawn_in applies client cwd, SHELL, and $TERM in the child
-    without mutating the server process.
-  - Client/server Unix-socket IPC (include/tam-last/ipc.h, src/ipc.c):
-    length-prefixed, bounds-checked protocol over
-    $XDG_RUNTIME_DIR/tam-last-<WAYLAND_DISPLAY>.sock (or -S/--socket),
-    owner-only (0600) permissions, live-server vs stale-socket detection,
-    --server, --client (and installed tam-last-client symlink), and
-    -N/--no-wait. Fails with a clear error if no server is running.
-  - Unified multi-window poll() event loop in src/main.c (timeout-free
-    when idle, bounded client handshake deadlines, clean SIGINT/SIGTERM
-    shutdown and socket unlinking).
-  - Interactive sandbox/demo-server (option d in sandbox/play).
-
-  make test (test_wire 192, test_vt 431, test_ttf 3036, test_keys 266,
-  test_render 91, test_config 62, test_modes 77, test_ipc 72, version
-  0.2.3, terminfo tam-last & tam-last-direct, headless tam-pane standalone
-  + multi-window server/client), make sanitize (ASan/UBSan + headless),
-  readelf -d (libc and libm only), sh -n, and staged install/uninstall
-  (including tam-last-client symlink) all pass with zero warnings.
+  make test (test_wire 192, test_vt 448, test_ttf 3036, test_keys 273,
+  test_render 494, test_config 67, test_modes 86, test_ipc 72, version
+  0.3.1, terminfo tam-last & tam-last-direct, headless tam-pane),
+  make sanitize (ASan/UBSan + headless), and readelf -d (libc.so.6 and
+  libm.so.6 only) all pass with zero warnings.
 
 
 NEXT
 
-  1. Phase P4, 0.3.0 (dogfood: package tam-last in tamlinux-packages;
-     see plans/P4-dogfood.md).
+  1. Phase P4, 0.3.x: continue daily dogfooding (underway since Tamlinux
+     0.7.0 on 2026-11-26) and fix any issues recorded in bugs/.
+  2. Phase P5, 1.0.0: replace foot as Tamlinux's terminal (only on Fred's
+     Test, Run, and Release words; see plans/P5-tamlinux-terminal.md).
 
 
 WAITING FOR FRED
 
+  - Try the 0.3.1 build in daily use (procedural symbols, OSC 9;4
+    progress strip, Ctrl+Shift+S scrollback save, close guard, fallback
+    title).
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
-    graphics (P3); when tam-last enters Tamlinux and which 0.3.1 kwi
-    polish items to adopt (P4); server-mode OOM scope and libtam VT
-    consumer (P6).
+    graphics (P3); whether foot stays available as an optional package
+    (P5); server-mode OOM scope and libtam VT consumer (P6).
     (Layouts stay in tam-last for now and will lift into libtam when
     tam-pane reaches P6.)
 

@@ -25,6 +25,7 @@ struct tl_config {
 	int pad;
 	enum tl_osc52_policy osc52;
 	enum tl_notify_policy notify;
+	bool confirm_close;
 	struct tl_palette pal;
 };
 

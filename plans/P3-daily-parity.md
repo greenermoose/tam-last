@@ -1,6 +1,6 @@
 # P3: Daily parity with foot (0.2.x)
 
-**Status:** complete (0.2.0–0.2.3 implemented).
+**Status:** complete (0.2.0–0.2.5 implemented).
 
 ## Goal
 

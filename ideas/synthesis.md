@@ -23,7 +23,7 @@ Start here. Each line points to the file with the details.
   (`havoc.md`). (consider, P1 0.0.5)
 - Box-drawing characters drawn by code (`foot.md`). (P1, 0.0.5)
 - Procedural Powerline, git-branch, and Legacy Computing sextant/wedge
-  symbols (`kwi.md`). (consider, P4 0.3.1)
+  symbols (`kwi.md`). (P4, 0.3.1)
 
 ## The screen and memory
 
@@ -33,15 +33,14 @@ Start here. Each line points to the file with the details.
   (`ghostty.md`). (P1, 0.0.4)
 - Scroll damage as pixel moves; possibly foot's zero-copy buffer
   scrolling (`foot.md`). (P1, 0.0.3)
-- Save scrollback and screen output to a file (`kwi.md`). (consider,
-  P4 0.3.1)
+- Save scrollback and screen output to a file (`kwi.md`). (P4, 0.3.1)
 
 ## Daily use and protocols
 
 - OSC 9;4 progress reporting with bounded state and percent (`kwi.md`).
-  (consider, P4 0.3.1)
+  (P4, 0.3.1)
 - Linux `/proc` foreground-process close guard and bounded, sanitized
-  fallback window title (`kwi.md`). (consider, P4 0.3.1)
+  fallback window title (`kwi.md`). (P4, 0.3.1)
 
 ## Structure
 

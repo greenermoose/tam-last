@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "check.h"
 #include "tam-last/osc.h"
@@ -705,6 +706,63 @@ int main(void)
 	feed("\033c");
 	CHECK(!t.notify.pending);
 	CHECK(!t.notify_acc.active);
+
+	/* OSC 9;4 progress reporting (0.3.1): states 0..4, bounds, and RIS reset. */
+	CHECK(t.progress_state == TL_PROGRESS_NONE && t.progress_pct == 0);
+	feed("\033]9;4;1;42\033\\");
+	CHECK(t.progress_state == TL_PROGRESS_NORMAL && t.progress_pct == 42);
+	CHECK(t.progress_dirty);
+	t.progress_dirty = false;
+	/* Clamp > 100 to 100. */
+	feed("\033]9;4;1;250\007");
+	CHECK(t.progress_state == TL_PROGRESS_NORMAL && t.progress_pct == 100);
+	/* Error, indeterminate, paused, clear. */
+	feed("\033]9;4;2;80\033\\");
+	CHECK(t.progress_state == TL_PROGRESS_ERROR && t.progress_pct == 80);
+	feed("\033]9;4;3\033\\");
+	CHECK(t.progress_state == TL_PROGRESS_INDETERMINATE && t.progress_pct == 0);
+	feed("\033]9;4;4;60\033\\");
+	CHECK(t.progress_state == TL_PROGRESS_PAUSED && t.progress_pct == 60);
+	/* Malformed OSC 9;4 payloads must be ignored without altering state. */
+	feed("\033]9;4;9;50\033\\");
+	feed("\033]9;4;1;abc\033\\");
+	feed("\033]9;5;1;10\033\\");
+	feed("\033]9;4\033\\");
+	CHECK(t.progress_state == TL_PROGRESS_PAUSED && t.progress_pct == 60);
+	/* RIS clears progress state. */
+	feed("\033c");
+	CHECK(t.progress_state == TL_PROGRESS_NONE && t.progress_pct == 0);
+
+	/* Scrollback + visible screen text dump and O_EXCL file save (0.3.1). */
+	{
+		struct tl_term dt;
+		CHECK(tl_term_init(&dt, 20, 3) == 0);
+		const char *sample = "line1   \r\nline2\r\nwide \xe6\x97\xa5\r\nlast";
+		tl_term_feed(&dt, sample, strlen(sample));
+		size_t dlen = 0;
+		char *dump = tl_term_dump_text(&dt, &dlen);
+		CHECK(dump != NULL);
+		CHECK(strcmp(dump, "line1\nline2\nwide \xe6\x97\xa5\nlast\n") == 0);
+		CHECK(dlen == strlen(dump));
+		free(dump);
+
+		char spath[128];
+		snprintf(spath, sizeof(spath), "/tmp/tam-last-test-save-%ld.txt",
+			(long)getpid());
+		unlink(spath);
+		CHECK(tl_term_save_text(&dt, spath) == 0);
+		/* Second save to same path must fail with EEXIST (O_EXCL). */
+		CHECK(tl_term_save_text(&dt, spath) == -1);
+		FILE *sf = fopen(spath, "rb");
+		CHECK(sf != NULL);
+		char sbuf[128];
+		size_t sn = fread(sbuf, 1, sizeof(sbuf) - 1, sf);
+		fclose(sf);
+		unlink(spath);
+		sbuf[sn] = '\0';
+		CHECK(strcmp(sbuf, "line1\nline2\nwide \xe6\x97\xa5\nlast\n") == 0);
+		tl_term_free(&dt);
+	}
 
 	/* Garbage never breaks the invariants. */
 	srand(1);

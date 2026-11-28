@@ -2,6 +2,7 @@
  * scrollback search, keyboard URL mode, and notify-send deadline handling. */
 #include "check.h"
 #include "tam-last/action.h"
+#include "tam-last/pty.h"
 #include "tam-last/search.h"
 #include "tam-last/term.h"
 #include "tam-last/url.h"
@@ -224,6 +225,51 @@ static void test_action_deadline(const char *outdir)
 	tl_actions_kill_all(&act);
 }
 
+static void test_proc_and_title(const char *outdir)
+{
+	char root[256], pdir[300], cpath[320];
+	snprintf(root, sizeof(root), "%s/fakeproc-%ld", outdir, (long)getpid());
+	snprintf(pdir, sizeof(pdir), "%s/4242", root);
+	snprintf(cpath, sizeof(cpath), "%s/comm", pdir);
+	(void)mkdir(root, 0700);
+	(void)mkdir(pdir, 0700);
+
+	FILE *f = fopen(cpath, "wb");
+	CHECK(f != NULL);
+	fputs("vim\x07\x1b[31m\n", f);
+	fclose(f);
+
+	char comm[64];
+	CHECK(tl_pty_read_proc_comm(4242, root, comm, sizeof(comm)) == 0);
+	CHECK(strcmp(comm, "vim[31m") == 0);
+	/* Missing pid fails cleanly. */
+	CHECK(tl_pty_read_proc_comm(9999, root, comm, sizeof(comm)) == -1);
+	unlink(cpath);
+	rmdir(pdir);
+	rmdir(root);
+
+	/* Fallback window title formatting and control-char sanitization. */
+	char title[64];
+	tl_title_format_fallback("htop\x07", "/home/fred/src", title,
+		sizeof(title));
+	CHECK(strcmp(title, "htop \xe2\x80\x94 tam-last") == 0);
+
+	tl_title_format_fallback(NULL, "/home/fred/Code/tam-last/", title,
+		sizeof(title));
+	CHECK(strcmp(title, "tam-last \xe2\x80\x94 tam-last") == 0);
+
+	tl_title_format_fallback(NULL, "/", title, sizeof(title));
+	CHECK(strcmp(title, "/ \xe2\x80\x94 tam-last") == 0);
+
+	tl_title_format_fallback(NULL, NULL, title, sizeof(title));
+	CHECK(strcmp(title, "tam-last") == 0);
+
+	/* Tiny buffer falls back safely without overflow. */
+	char tiny[12];
+	tl_title_format_fallback("verylongcommand", NULL, tiny, sizeof(tiny));
+	CHECK(strcmp(tiny, "tam-last") == 0);
+}
+
 int main(int argc, char **argv)
 {
 	setlocale(LC_CTYPE, "C.UTF-8");
@@ -231,5 +277,6 @@ int main(int argc, char **argv)
 	test_search_scrollback();
 	test_url_mode();
 	test_action_deadline(outdir);
+	test_proc_and_title(outdir);
 	CHECK_DONE("test_modes");
 }

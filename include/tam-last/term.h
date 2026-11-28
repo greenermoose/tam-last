@@ -59,6 +59,14 @@ enum tl_notify_urgency {
 	TL_NOTIFY_CRITICAL = 2
 };
 
+enum tl_progress_state {
+	TL_PROGRESS_NONE = 0,
+	TL_PROGRESS_NORMAL = 1,
+	TL_PROGRESS_ERROR = 2,
+	TL_PROGRESS_INDETERMINATE = 3,
+	TL_PROGRESS_PAUSED = 4
+};
+
 struct tl_notify {
 	bool pending;
 	bool only_unfocused;
@@ -192,6 +200,10 @@ struct tl_term {
 	/* Desktop notifications (OSC 777 and OSC 99). */
 	struct tl_notify notify;
 	struct tl_notify_acc notify_acc;
+	/* Progress reporting (OSC 9;4). */
+	enum tl_progress_state progress_state;
+	uint8_t progress_pct;
+	bool progress_dirty;
 	bool dirty;
 	bool full_dirty;
 	bool *dirty_rows;
@@ -235,6 +247,14 @@ const struct tl_cell *tl_term_abs_row(const struct tl_term *t, int abs_y,
 /* Row pointer for visible row y (0..rows-1) accounting for view_offset. */
 const struct tl_cell *tl_term_view_row(const struct tl_term *t, int y,
 	int *out_cols);
+
+/* Dump scrollback + visible screen as UTF-8 text (trimming trailing spaces
+ * per line and trailing blank lines). Caller frees the returned buffer. */
+char *tl_term_dump_text(const struct tl_term *t, size_t *out_len);
+
+/* Save scrollback + visible screen to path using O_WRONLY|O_CREAT|O_EXCL
+ * (mode 0600). Returns 0 on success, -1 on error (with errno set). */
+int tl_term_save_text(const struct tl_term *t, const char *path);
 
 static inline struct tl_cell *tl_term_cell(const struct tl_term *t, int x,
 	int y)

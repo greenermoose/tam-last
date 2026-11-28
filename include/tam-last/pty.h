@@ -33,4 +33,19 @@ int tl_pty_queue(struct tl_pty *p, const void *data, size_t len);
 int tl_pty_flush(struct tl_pty *p);
 void tl_pty_close(struct tl_pty *p);
 
+/* Read and sanitize <proc_root>/<pid>/comm (proc_root NULL uses "/proc").
+ * Strips control characters and NUL-terminates within cap. Returns 0 or -1. */
+int tl_pty_read_proc_comm(pid_t pid, const char *proc_root, char *out,
+	size_t cap);
+
+/* True when p->master has a foreground process group distinct from p->pid.
+ * Writes sanitized process name (or "running command") into comm_out if non-NULL. */
+bool tl_pty_has_fg_child(const struct tl_pty *p, char *comm_out,
+	size_t comm_cap);
+
+/* Format a length-bounded, control-char-sanitized fallback window title:
+ * "<comm> - tam-last", else "<short-cwd> - tam-last", else "tam-last". */
+void tl_title_format_fallback(const char *comm, const char *cwd,
+	char *out, size_t cap);
+
 #endif

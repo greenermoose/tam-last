@@ -153,5 +153,17 @@ int main(int argc, char **argv)
 	CHECK(tl_config_load_string(&cfg, "[main]\nnotify = bogus\n") == 0 &&
 		cfg.notify == TL_NOTIFY_UNFOCUSED);
 
+	/* Foreground-process close guard (default true). */
+	tl_config_default(&cfg);
+	CHECK(cfg.confirm_close);
+	CHECK(tl_config_load_string(&cfg, "[main]\nconfirm-close = no\n") == 0 &&
+		!cfg.confirm_close);
+	CHECK(tl_config_load_string(&cfg, "[main]\nconfirm-close = true\n") == 0 &&
+		cfg.confirm_close);
+	CHECK(tl_config_load_string(&cfg, "[main]\nconfirm-close = 0\n") == 0 &&
+		!cfg.confirm_close);
+	CHECK(tl_config_load_string(&cfg, "[main]\nconfirm-close = bogus\n") == 0 &&
+		!cfg.confirm_close);
+
 	CHECK_DONE("test_config");
 }

@@ -270,3 +270,133 @@ void tl_pty_close(struct tl_pty *p)
 	p->out = NULL;
 	p->out_len = p->out_cap = 0;
 }
+
+static size_t copy_sanitized_utf8(char *dst, size_t cap, const char *src,
+	size_t len)
+{
+	if (dst == NULL || cap == 0)
+		return 0;
+	size_t w = 0;
+	for (size_t i = 0; i < len && w + 1 < cap; i++) {
+		unsigned char c = (unsigned char)src[i];
+		if (c < 0x20u || c == 0x7fu)
+			continue;
+		dst[w++] = (char)c;
+	}
+	/* Avoid splitting a multi-byte UTF-8 sequence at truncation. */
+	if (w == cap - 1 && len > 0) {
+		size_t k = w;
+		while (k > 0 && ((unsigned char)dst[k - 1] & 0xc0u) == 0x80u)
+			k--;
+		if (k > 0 && (unsigned char)dst[k - 1] >= 0xc0u) {
+			unsigned char lead = (unsigned char)dst[k - 1];
+			size_t need = (lead & 0xe0u) == 0xc0u ? 2 :
+				(lead & 0xf0u) == 0xe0u ? 3 :
+				(lead & 0xf8u) == 0xf0u ? 4 : 1;
+			if (w - (k - 1) < need)
+				w = k - 1;
+		}
+	}
+	dst[w] = '\0';
+	return w;
+}
+
+int tl_pty_read_proc_comm(pid_t pid, const char *proc_root, char *out,
+	size_t cap)
+{
+	if (pid <= 0 || out == NULL || cap < 2)
+		return -1;
+	out[0] = '\0';
+	const char *root = (proc_root != NULL && proc_root[0] != '\0') ?
+		proc_root : "/proc";
+	char path[256];
+	int pn = snprintf(path, sizeof(path), "%s/%ld/comm", root, (long)pid);
+	if (pn <= 0 || (size_t)pn >= sizeof(path))
+		return -1;
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return -1;
+	char buf[128];
+	ssize_t n;
+	do {
+		n = read(fd, buf, sizeof(buf) - 1);
+	} while (n < 0 && errno == EINTR);
+	close(fd);
+	if (n <= 0)
+		return -1;
+	buf[n] = '\0';
+	size_t len = (size_t)n;
+	while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
+		len--;
+	size_t w = copy_sanitized_utf8(out, cap, buf, len);
+	return w > 0 ? 0 : -1;
+}
+
+bool tl_pty_has_fg_child(const struct tl_pty *p, char *comm_out,
+	size_t comm_cap)
+{
+	if (comm_out != NULL && comm_cap > 0)
+		comm_out[0] = '\0';
+	if (p == NULL || p->master < 0 || p->pid <= 0)
+		return false;
+	pid_t fg = tcgetpgrp(p->master);
+	if (fg <= 0 || fg == p->pid)
+		return false;
+	if (comm_out != NULL && comm_cap > 0) {
+		if (tl_pty_read_proc_comm(fg, NULL, comm_out, comm_cap) != 0)
+			snprintf(comm_out, comm_cap, "running command");
+	}
+	return true;
+}
+
+void tl_title_format_fallback(const char *comm, const char *cwd,
+	char *out, size_t cap)
+{
+	if (out == NULL || cap == 0)
+		return;
+	static const char suffix[] = " \xe2\x80\x94 tam-last"; /* " — tam-last" */
+	size_t suflen = sizeof(suffix) - 1;
+
+	char clean[128];
+	clean[0] = '\0';
+	if (comm != NULL && comm[0] != '\0') {
+		(void)copy_sanitized_utf8(clean, sizeof(clean), comm,
+			strlen(comm));
+	} else if (cwd != NULL && cwd[0] != '\0') {
+		const char *base = cwd;
+		size_t clen = strlen(cwd);
+		while (clen > 1 && cwd[clen - 1] == '/')
+			clen--;
+		if (clen == 1 && cwd[0] == '/') {
+			base = "/";
+		} else {
+			const char *slash = NULL;
+			for (size_t i = clen; i > 0; i--) {
+				if (cwd[i - 1] == '/') {
+					slash = cwd + i - 1;
+					break;
+				}
+			}
+			if (slash != NULL && slash[1] != '\0') {
+				base = slash + 1;
+				clen = (size_t)((cwd + clen) - base);
+			}
+		}
+		(void)copy_sanitized_utf8(clean, sizeof(clean), base, clen);
+	}
+
+	if (clean[0] == '\0' || cap <= suflen + 1) {
+		snprintf(out, cap, "tam-last");
+		return;
+	}
+	size_t max_prefix = cap - suflen - 1;
+	char prefix[128];
+	size_t pcap = max_prefix + 1 < sizeof(prefix) ?
+		max_prefix + 1 : sizeof(prefix);
+	(void)copy_sanitized_utf8(prefix, pcap, clean, strlen(clean));
+	if (prefix[0] == '\0') {
+		snprintf(out, cap, "tam-last");
+		return;
+	}
+	snprintf(out, cap, "%s%s", prefix, suffix);
+}

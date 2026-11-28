@@ -172,6 +172,18 @@ static int on_ini(void *user, const char *section, const char *name,
 			else
 				fprintf(stderr, "tam-last: config: bad notify policy: %s\n",
 					value);
+		} else if (strcmp(name, "confirm-close") == 0) {
+			if (strcmp(value, "yes") == 0 ||
+			    strcmp(value, "true") == 0 ||
+			    strcmp(value, "1") == 0)
+				cfg->confirm_close = true;
+			else if (strcmp(value, "no") == 0 ||
+				 strcmp(value, "false") == 0 ||
+				 strcmp(value, "0") == 0)
+				cfg->confirm_close = false;
+			else
+				fprintf(stderr, "tam-last: config: bad confirm-close: %s\n",
+					value);
 		} else if (strcmp(name, "include") == 0) {
 			if (ctx->depth < INCLUDE_MAX_DEPTH) {
 				char inc[512];
@@ -263,6 +275,7 @@ void tl_config_default(struct tl_config *cfg)
 	cfg->pad = 2;
 	cfg->osc52 = TL_OSC52_WRITE;
 	cfg->notify = TL_NOTIFY_UNFOCUSED;
+	cfg->confirm_close = true;
 	tl_palette_default(&cfg->pal);
 }
 

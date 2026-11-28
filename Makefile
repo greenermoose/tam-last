@@ -41,7 +41,8 @@ COMPOSE_SRC = layouts/compose
 
 # Everything but main.c, so the unit tests can link it.
 CORE_SRCS = src/wl/conn.c src/wl/proto.c src/window.c src/shm.c \
-	src/font/ttf.c src/font/raster.c src/font/box.c src/font/font.c \
+	src/font/ttf.c src/font/raster.c src/font/box.c src/font/symbols.c \
+	src/font/font.c \
 	src/config.c src/vt.c src/osc.c src/term.c src/select.c src/search.c \
 	src/url.c src/action.c src/ipc.c src/render.c \
 	src/keys/keymap.c src/keys/compose.c src/keys/encode.c \

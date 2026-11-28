@@ -1,6 +1,6 @@
 # P5: The Tamlinux terminal (1.0.0)
 
-**Status:** not started.
+**Status:** not started (P4 dogfooding underway since Tamlinux 0.7.0 on 2026-11-26; `foot` remains installed as fallback).
 
 ## Goal
 

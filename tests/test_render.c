@@ -324,5 +324,82 @@ int main(int argc, char **argv)
 		tl_font_close(&font);
 	}
 
+	/* Procedural symbols (0.3.1): Powerline, git-branch, Legacy Computing
+	 * sextants and smooth mosaic wedges, plus tiny-cell safety. */
+	{
+		uint8_t mask[16 * 32];
+		static const uint32_t pl_extra[] = { 0xE0D2, 0xE0D4 };
+		for (uint32_t cp = 0xE0B0; cp <= 0xE0BF; cp++) {
+			CHECK(tl_box_draw(cp, mask, 10, 20));
+			int sum = 0;
+			for (int i = 0; i < 10 * 20; i++)
+				sum += mask[i];
+			CHECK(sum > 0);
+		}
+		for (size_t k = 0; k < 2; k++) {
+			CHECK(tl_box_draw(pl_extra[k], mask, 10, 20));
+			int sum = 0;
+			for (int i = 0; i < 10 * 20; i++)
+				sum += mask[i];
+			CHECK(sum > 0);
+		}
+		/* E0B4 + E0D4 are complementary semicircles (pixel sums ~255). */
+		uint8_t m1[10 * 20], m2[10 * 20];
+		CHECK(tl_box_draw(0xE0B4, m1, 10, 20));
+		CHECK(tl_box_draw(0xE0D4, m2, 10, 20));
+		CHECK(m1[10 * 10 + 1] > 200 && m2[10 * 10 + 1] < 60);
+		CHECK(m1[0 * 10 + 9] < 60 && m2[0 * 10 + 9] > 200);
+
+		for (uint32_t cp = 0xF5D0; cp <= 0xF60D; cp++) {
+			CHECK(tl_box_draw(cp, mask, 10, 20));
+			int sum = 0;
+			for (int i = 0; i < 10 * 20; i++)
+				sum += mask[i];
+			CHECK(sum > 0);
+		}
+		for (uint32_t cp = 0x1FB00; cp <= 0x1FB6F; cp++) {
+			CHECK(tl_box_draw(cp, mask, 10, 20));
+			int sum = 0;
+			for (int i = 0; i < 10 * 20; i++)
+				sum += mask[i];
+			CHECK(sum > 0);
+		}
+		/* Tiny cell sizes and non-procedural codepoints stay safe. */
+		CHECK(tl_box_draw(0xE0B0, mask, 1, 1));
+		CHECK(tl_box_draw(0xF5EE, mask, 2, 2));
+		CHECK(tl_box_draw(0x1FB3C, mask, 1, 1));
+		CHECK(!tl_box_draw('A', mask, 10, 20));
+		CHECK(!tl_box_draw(0xE0B0, mask, 0, 10));
+	}
+
+	/* OSC 9;4 progress strip rendering (states 0..4). */
+	{
+		struct tl_term pt;
+		CHECK(tl_term_init(&pt, 10, 2) == 0);
+		int pw = 100, ph = 20;
+		uint32_t *ppx = calloc((size_t)pw * (size_t)ph, sizeof(*ppx));
+		CHECK(ppx != NULL);
+		feed(&pt, "\033]9;4;1;50\033\\");
+		int sh = tl_render_progress(&pt, &font, &pal, ppx, pw, ph);
+		CHECK(sh >= 2);
+		CHECK(ppx[0] == pal.index[4]);
+		CHECK(ppx[49] == pal.index[4]);
+		CHECK(ppx[50] == pal.bg);
+		feed(&pt, "\033]9;4;2;100\033\\");
+		(void)tl_render_progress(&pt, &font, &pal, ppx, pw, ph);
+		CHECK(ppx[99] == pal.index[1]);
+		feed(&pt, "\033]9;4;3\033\\");
+		(void)tl_render_progress(&pt, &font, &pal, ppx, pw, ph);
+		CHECK(ppx[0] == pal.bg && ppx[pw / 2] == pal.index[6]);
+		feed(&pt, "\033]9;4;4;25\033\\");
+		(void)tl_render_progress(&pt, &font, &pal, ppx, pw, ph);
+		CHECK(ppx[10] == pal.index[3] && ppx[80] == pal.bg);
+		feed(&pt, "\033]9;4;0\033\\");
+		(void)tl_render_progress(&pt, &font, &pal, ppx, pw, ph);
+		CHECK(ppx[0] == pal.bg && ppx[pw / 2] == pal.bg);
+		free(ppx);
+		tl_term_free(&pt);
+	}
+
 	CHECK_DONE("test_render");
 }

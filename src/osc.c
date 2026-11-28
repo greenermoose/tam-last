@@ -712,6 +712,47 @@ static void osc_notify_99(struct tl_term *t, const char *s, size_t len)
 	}
 }
 
+static void osc_progress(struct tl_term *t, const char *s, size_t len)
+{
+	/* Format: 4;<state>[;<percent>] (ConEmu / Windows Terminal / OSC 9;4). */
+	if (len < 3 || s[0] != '4' || s[1] != ';')
+		return;
+	const char *p = s + 2;
+	size_t plen = len - 2;
+	const char *semi = memchr(p, ';', plen);
+	size_t st_len = semi != NULL ? (size_t)(semi - p) : plen;
+	int st = -1;
+	if (parse_uint(p, st_len, &st) != 0 || st < 0 || st > 4)
+		return;
+
+	uint8_t pct = t->progress_pct;
+	if (st == TL_PROGRESS_NONE || st == TL_PROGRESS_INDETERMINATE) {
+		pct = 0;
+	} else if (semi != NULL) {
+		const char *ps = semi + 1;
+		size_t pslen = plen - st_len - 1;
+		if (pslen > 0) {
+			int v = -1;
+			if (parse_uint(ps, pslen, &v) != 0)
+				return;
+			if (v > 100)
+				v = 100;
+			pct = (uint8_t)v;
+		}
+	} else if (st == TL_PROGRESS_NORMAL &&
+		   t->progress_state == TL_PROGRESS_NONE) {
+		pct = 0;
+	}
+
+	if (t->progress_state != (enum tl_progress_state)st ||
+	    t->progress_pct != pct) {
+		t->progress_state = (enum tl_progress_state)st;
+		t->progress_pct = pct;
+		t->progress_dirty = true;
+		t->dirty = true;
+	}
+}
+
 void tl_term_osc(struct tl_term *t, const char *data, size_t len, bool st)
 {
 	if (len == 0)
@@ -743,6 +784,10 @@ void tl_term_osc(struct tl_term *t, const char *data, size_t len, bool st)
 	case 8:
 		if (semi != NULL)
 			osc_hyperlink(t, rest, rest_len);
+		break;
+	case 9:
+		if (semi != NULL)
+			osc_progress(t, rest, rest_len);
 		break;
 	case 10:
 	case 11:

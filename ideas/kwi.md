@@ -22,28 +22,28 @@ standalone app and a `KPart` plugin. Read from source on 2026-11-28
 ## Ideas worth taking
 
 - **Expanded procedural symbols** (`libs/ghostty-qt-quick/src/Symbols.cpp`)
-  — consider (P4, 0.3.1). `tam-last` already draws Box Drawing
+  — adopted (P4, 0.3.1). `tam-last` already draws Box Drawing
   (`U+2500..257F`), Block Elements (`U+2580..259F`), and Braille
   (`U+2800..28FF`) in `src/font/box.c`. Extending procedural drawing to
   Powerline separators (`U+E0B0..E0BF`, `U+E0D2`, `U+E0D4`), git-branch
   symbols (`U+F5D0..F60D`), and Unicode Legacy Computing sextants and
-  wedges (`U+1FB00..1FB3B`+) keeps prompt and TUI seams pixel-aligned at
+  wedges (`U+1FB00..1FB6F`) keeps prompt and TUI seams pixel-aligned at
   every fractional scale without FreeType, HarfBuzz, or Nerd Font fallback
   quirks.
 - **OSC 9;4 progress reporting** (`libs/ghostty-qt/src/Terminal.h`:
-  `Progress`) — consider (P4, 0.3.1). Increasingly emitted by build tools,
+  `Progress`) — adopted (P4, 0.3.1). Increasingly emitted by build tools,
   package managers, and agent CLIs. Easy to parse in `src/osc.c` with
   strict bounds (state 0–4, percent 0–100) and surface subtly in the title
   or a thin progress strip.
 - **Save scrollback and screen output to a file**
   (`libs/kwi-terminal/src/OutputSaveJob.h`,
-  `libs/ghostty-qt/src/HistoryReader.h`) — consider (P4, 0.3.1). Dumping
+  `libs/ghostty-qt/src/HistoryReader.h`) — adopted (P4, 0.3.1). Dumping
   `tl_term`'s scrollback ring plus visible screen to a file via a shortcut
   or action needs zero extra dependencies and is handy during daily use.
 - **Foreground-process inspection, close guard, and sanitized fallback
   title** (`src/RunningCommandCheck.h`,
   `libs/kwi-terminal/src/process/NativeProcessInfo.cpp`,
-  `libs/kwi-terminal/src/SessionTitleFormatter.h`) — consider (P4, 0.3.1).
+  `libs/kwi-terminal/src/SessionTitleFormatter.h`) — adopted (P4, 0.3.1).
   On Linux, `tcgetpgrp()` plus `/proc/<pid>/comm` directly from C lets
   `tam-last` warn before closing a window with an active non-shell command
   and format a length-bounded, control-char-sanitized fallback window title

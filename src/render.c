@@ -417,3 +417,53 @@ int tl_render_preedit(const struct tl_term *t, struct tl_font *f,
 
 	return last_y;
 }
+
+int tl_render_progress(const struct tl_term *t, const struct tl_font *f,
+	const struct tl_palette *pal, uint32_t *pixels, int width, int height)
+{
+	if (t == NULL || f == NULL || pal == NULL || pixels == NULL ||
+	    width <= 0 || height <= 0)
+		return 0;
+	int strip_h = f->cell_h / 8;
+	if (strip_h < 2)
+		strip_h = 2;
+	if (strip_h > height)
+		strip_h = height;
+
+	/* Clear strip to background first. */
+	rect(pixels, width, height, 0, 0, width, strip_h, pal->bg);
+
+	if (t->progress_state == TL_PROGRESS_NONE)
+		return strip_h;
+
+	uint32_t color = pal->index[4];
+	int x0 = 0, bar_w = 0;
+	switch (t->progress_state) {
+	case TL_PROGRESS_NORMAL:
+		color = pal->index[4];
+		bar_w = (int)(((long)width * (long)t->progress_pct) / 100L);
+		break;
+	case TL_PROGRESS_ERROR:
+		color = pal->index[1];
+		bar_w = (int)(((long)width *
+			(long)(t->progress_pct > 0 ? t->progress_pct : 100)) / 100L);
+		break;
+	case TL_PROGRESS_PAUSED:
+		color = pal->index[3];
+		bar_w = (int)(((long)width *
+			(long)(t->progress_pct > 0 ? t->progress_pct : 100)) / 100L);
+		break;
+	case TL_PROGRESS_INDETERMINATE:
+		color = pal->index[6];
+		bar_w = width / 3;
+		if (bar_w < 1)
+			bar_w = 1;
+		x0 = (width - bar_w) / 2;
+		break;
+	default:
+		return strip_h;
+	}
+	if (bar_w > 0)
+		rect(pixels, width, height, x0, 0, bar_w, strip_h, color);
+	return strip_h;
+}

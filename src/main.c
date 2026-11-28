@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -120,6 +121,15 @@ struct tl_session {
 	struct tl_search search;
 	struct tl_url_mode urls;
 	enum tl_notify_policy notify_policy;
+	/* 0.3.1 daily-use polish: progress strip, close guard, status bar, fallback title. */
+	bool buf_progress_dirty[2];
+	bool close_confirm;
+	char close_confirm_comm[64];
+	bool status_active;
+	char status_msg[256];
+	struct timespec status_until;
+	char applied_title[TL_TITLE_MAX];
+	bool title_check_needed;
 };
 
 struct tl_pending_client {
@@ -229,6 +239,10 @@ static void sync_dirty(struct tl_session *a)
 		a->buf_full[0] = a->buf_full[1] = true;
 		a->term.full_dirty = false;
 	}
+	if (a->term.progress_dirty) {
+		a->buf_progress_dirty[0] = a->buf_progress_dirty[1] = true;
+		a->term.progress_dirty = false;
+	}
 	for (int y = 0; y < rows; y++) {
 		if (a->term.dirty_rows[y]) {
 			for (int i = 0; i < 2; i++)
@@ -323,16 +337,31 @@ static void draw(struct tl_session *a, bool force)
 	if (a->urls.active)
 		tl_render_urls(&a->term, a->font, &a->term.pal, b->pixels,
 			b->width, b->height, a->pad, &a->urls);
-	if (a->search.active || a->urls.active) {
+	if (a->search.active || a->urls.active || a->close_confirm ||
+	    a->status_active) {
 		char bar[512];
 		if (a->search.active)
 			tl_search_format_bar(&a->search, bar, sizeof(bar));
-		else
+		else if (a->urls.active)
 			tl_url_format_bar(&a->urls, bar, sizeof(bar));
+		else if (a->close_confirm)
+			snprintf(bar, sizeof(bar),
+				"Running: %s — close again or press y to force close, Esc/n to cancel",
+				a->close_confirm_comm[0] != '\0' ?
+				a->close_confirm_comm : "command");
+		else
+			snprintf(bar, sizeof(bar), "%s", a->status_msg);
 		tl_render_bar(a->font, &a->term.pal, b->pixels, b->width,
 			b->height, a->pad, a->term.rows - 1, a->term.cols, bar);
 		if (!full && a->buf_dirty[idx] != NULL && a->term.rows > 0)
 			a->buf_dirty[idx][a->term.rows - 1] = true;
+	}
+	int prog_h = 0;
+	if (full || a->buf_progress_dirty[idx] ||
+	    a->term.progress_state != TL_PROGRESS_NONE) {
+		prog_h = tl_render_progress(&a->term, a->font, &a->term.pal,
+			b->pixels, b->width, b->height);
+		a->buf_progress_dirty[idx] = false;
 	}
 	if (show_preedit) {
 		struct tl_preedit pe = {
@@ -395,10 +424,20 @@ static void draw(struct tl_session *a, bool force)
 		if (bar_drawn && !overflow) {
 			if (nrects == sizeof(rects) / sizeof(rects[0])) {
 				nrects = 0;
+				overflow = true;
 			} else {
 				rects[nrects++] = (struct tl_rect){
 					0, a->pad + a->term.rows * ch,
 					a->width, a->keys_bar_rows * ch
+				};
+			}
+		}
+		if (prog_h > 0 && !overflow) {
+			if (nrects == sizeof(rects) / sizeof(rects[0])) {
+				nrects = 0;
+			} else {
+				rects[nrects++] = (struct tl_rect){
+					0, 0, a->width, prog_h
 				};
 			}
 		}
@@ -576,7 +615,24 @@ static void on_scale(void *ud, uint32_t scale120)
 
 static void on_close(void *ud)
 {
-	((struct tl_session *)ud)->closing = true;
+	struct tl_session *a = ud;
+	if (a->cfg.confirm_close && a->pty_open && !a->child_done &&
+	    !a->close_confirm) {
+		char fg[64];
+		if (tl_pty_has_fg_child(&a->pty, fg, sizeof(fg))) {
+			a->close_confirm = true;
+			snprintf(a->close_confirm_comm,
+				sizeof(a->close_confirm_comm), "%s", fg);
+			a->status_active = false;
+			if (a->term.rows > 0)
+				mark_rows_dirty(a, a->term.rows - 1,
+					a->term.rows - 1);
+			draw(a, false);
+			return;
+		}
+	}
+	a->close_confirm = false;
+	a->closing = true;
 }
 
 static void on_frame(void *ud)
@@ -670,12 +726,98 @@ static void drain_osc52_read(struct tl_session *a)
 	}
 }
 
+static void update_window_title(struct tl_session *a)
+{
+	char want[TL_TITLE_MAX];
+	if (a->term.title[0] != '\0') {
+		snprintf(want, sizeof(want), "%s", a->term.title);
+	} else {
+		char fg[64];
+		bool has_fg = a->pty_open && !a->child_done &&
+			tl_pty_has_fg_child(&a->pty, fg, sizeof(fg));
+		tl_title_format_fallback(has_fg ? fg : NULL, a->term.cwd,
+			want, sizeof(want));
+	}
+	if (strcmp(want, a->applied_title) != 0) {
+		snprintf(a->applied_title, sizeof(a->applied_title), "%s", want);
+		tl_window_set_title(&a->win, want);
+	}
+	a->title_check_needed = false;
+}
+
+static void show_status(struct tl_session *a, const char *msg)
+{
+	snprintf(a->status_msg, sizeof(a->status_msg), "%s", msg);
+	a->status_active = true;
+	clock_gettime(CLOCK_MONOTONIC, &a->status_until);
+	ts_add_ms(&a->status_until, 3000);
+	if (a->term.rows > 0)
+		mark_rows_dirty(a, a->term.rows - 1, a->term.rows - 1);
+	draw(a, false);
+}
+
+static void mkdir_p_leaf(const char *dir)
+{
+	char tmp[512];
+	size_t n = strlen(dir);
+	if (n == 0 || n >= sizeof(tmp))
+		return;
+	memcpy(tmp, dir, n + 1);
+	for (size_t i = 1; i < n; i++) {
+		if (tmp[i] == '/') {
+			tmp[i] = '\0';
+			(void)mkdir(tmp, 0700);
+			tmp[i] = '/';
+		}
+	}
+	(void)mkdir(tmp, 0700);
+}
+
+static void save_scrollback(struct tl_session *a)
+{
+	char dir[384];
+	const char *xdg = getenv("XDG_STATE_HOME");
+	const char *home = getenv("HOME");
+	if (xdg != NULL && xdg[0] == '/')
+		snprintf(dir, sizeof(dir), "%s/tam-last", xdg);
+	else if (home != NULL && home[0] == '/')
+		snprintf(dir, sizeof(dir), "%s/.local/state/tam-last", home);
+	else
+		snprintf(dir, sizeof(dir), "/tmp");
+	mkdir_p_leaf(dir);
+
+	time_t now = time(NULL);
+	struct tm tm;
+	localtime_r(&now, &tm);
+	char stamp[32];
+	strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tm);
+
+	char path[512];
+	int rc = -1;
+	for (int seq = 0; seq < 100; seq++) {
+		if (seq == 0)
+			snprintf(path, sizeof(path), "%s/tam-last-%s.txt",
+				dir, stamp);
+		else
+			snprintf(path, sizeof(path), "%s/tam-last-%s-%d.txt",
+				dir, stamp, seq);
+		rc = tl_term_save_text(&a->term, path);
+		if (rc == 0 || errno != EEXIST)
+			break;
+	}
+	char msg[256];
+	if (rc == 0)
+		snprintf(msg, sizeof(msg), "saved: %.240s", path);
+	else
+		snprintf(msg, sizeof(msg), "save failed: %.230s", strerror(errno));
+	show_status(a, msg);
+}
+
 static void handle_term_osc(struct tl_session *a)
 {
-	if (a->term.title_dirty) {
-		tl_window_set_title(&a->win,
-			a->term.title[0] != '\0' ? a->term.title : "tam-last");
+	if (a->term.title_dirty || a->title_check_needed) {
 		a->term.title_dirty = false;
+		update_window_title(a);
 	}
 	if (a->term.osc52_write_pending) {
 		const char *data = a->term.osc52_write_data != NULL ?
@@ -866,6 +1008,31 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		return;
 	}
 	unsigned mods = tl_kbd_mods(&a->kbd);
+	if (a->close_confirm) {
+		if (code == TL_KEY_Y || code == TL_KEY_ENTER ||
+		    code == TL_KEY_KPENTER) {
+			a->close_confirm = false;
+			a->closing = true;
+			return;
+		}
+		if (code == TL_KEY_ESC || code == TL_KEY_N ||
+		    (mods == TL_MOD_CTRL &&
+		     (code == TL_KEY_C || code == TL_KEY_G))) {
+			a->close_confirm = false;
+			if (a->term.rows > 0)
+				mark_rows_dirty(a, a->term.rows - 1,
+					a->term.rows - 1);
+			draw(a, false);
+			return;
+		}
+		return;
+	}
+	if (a->status_active && !tl_key_is_modifier(code)) {
+		a->status_active = false;
+		if (a->term.rows > 0)
+			mark_rows_dirty(a, a->term.rows - 1, a->term.rows - 1);
+		a->need_draw = true;
+	}
 	if (a->urls.active) {
 		if (code == TL_KEY_ESC ||
 		    (mods == TL_MOD_CTRL &&
@@ -1021,6 +1188,11 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 			tl_term_mark_all(&a->term);
 			draw(a, false);
 		}
+		return;
+	}
+	if (code == TL_KEY_S && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) {
+		trace_shortcut(a, code, "save-scrollback");
+		save_scrollback(a);
 		return;
 	}
 	if (code == TL_KEY_PAGEUP && mods == TL_MOD_SHIFT) {
@@ -1280,6 +1452,7 @@ static void on_focus_in(void *ud, const uint32_t *codes, size_t n)
 	tl_display_repeat_info(&a->srv->dpy, &a->repeat_rate, &a->repeat_delay);
 	tl_kbd_enter(&a->kbd, codes, n);
 	a->focused = true;
+	a->title_check_needed = true;
 	draw(a, false);
 }
 
@@ -1530,6 +1703,7 @@ static int session_create(struct tl_server *srv,
 		return -1;
 	}
 	a->pty_open = true;
+	a->title_check_needed = true;
 	srv->sessions[srv->nsessions++] = a;
 	return 0;
 }
@@ -1817,6 +1991,11 @@ static int run_server_loop(struct tl_server *srv)
 				if (timeout < 0 || sm < timeout)
 					timeout = sm;
 			}
+			if (a->status_active) {
+				int stm = (int)ms_until(&a->status_until);
+				if (timeout < 0 || stm < timeout)
+					timeout = stm;
+			}
 		}
 		for (size_t i = 0; i < TL_SERVER_MAX_PENDING; i++) {
 			if (srv->pending[i].fd >= 0) {
@@ -1883,6 +2062,7 @@ static int run_server_loop(struct tl_server *srv)
 			    (fds[pty_idx[i]].revents &
 			     (POLLIN | POLLHUP | POLLERR))) {
 				a->pty_open = read_pty(a);
+				a->title_check_needed = true;
 				update_sync_timer(a);
 			}
 			if (paste_idx[i] >= 0 && a->paste_fd >= 0 &&
@@ -1918,6 +2098,14 @@ static int run_server_loop(struct tl_server *srv)
 			    ms_until(&a->sync_deadline) == 0) {
 				a->term.sync_output = false;
 				a->sync_armed = false;
+			}
+			if (a->status_active &&
+			    ms_until(&a->status_until) == 0) {
+				a->status_active = false;
+				if (a->term.rows > 0)
+					mark_rows_dirty(a, a->term.rows - 1,
+						a->term.rows - 1);
+				a->need_draw = true;
 			}
 		}
 		(void)tl_action_check_deadlines(&srv->actions);

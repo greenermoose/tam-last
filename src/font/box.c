@@ -561,5 +561,5 @@ bool tl_box_draw(uint32_t cp, uint8_t *mask, int w, int h)
 		draw_braille(mask, w, h, cp);
 		return true;
 	}
-	return false;
+	return tl_symbols_draw(cp, mask, w, h);
 }

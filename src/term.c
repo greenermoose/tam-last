@@ -3,6 +3,8 @@
  * xterm wins, since TERM says xterm-256color. */
 #include "tam-last/term.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -172,6 +174,9 @@ static void reset(struct tl_term *t)
 	t->osc52_read_pending = false;
 	memset(&t->notify, 0, sizeof(t->notify));
 	memset(&t->notify_acc, 0, sizeof(t->notify_acc));
+	t->progress_state = TL_PROGRESS_NONE;
+	t->progress_pct = 0;
+	t->progress_dirty = true;
 	t->pal = t->default_pal;
 	t->pen = (struct tl_pen){ TL_COLOR_DEFAULT, TL_COLOR_DEFAULT, 0, 0 };
 	t->cx = t->cy = 0;
@@ -1168,4 +1173,162 @@ const struct tl_cell *tl_term_view_row(const struct tl_term *t, int y,
 void tl_term_notify_clear(struct tl_term *t)
 {
 	memset(&t->notify, 0, sizeof(t->notify));
+}
+
+static size_t term_utf8_encode(uint32_t cp, char out[4])
+{
+	if (cp < 0x80u) {
+		out[0] = (char)cp;
+		return 1;
+	} else if (cp < 0x800u) {
+		out[0] = (char)(0xc0u | (cp >> 6));
+		out[1] = (char)(0x80u | (cp & 0x3fu));
+		return 2;
+	} else if (cp < 0x10000u) {
+		out[0] = (char)(0xe0u | (cp >> 12));
+		out[1] = (char)(0x80u | ((cp >> 6) & 0x3fu));
+		out[2] = (char)(0x80u | (cp & 0x3fu));
+		return 3;
+	} else if (cp <= 0x10ffffu) {
+		out[0] = (char)(0xf0u | (cp >> 18));
+		out[1] = (char)(0x80u | ((cp >> 12) & 0x3fu));
+		out[2] = (char)(0x80u | ((cp >> 6) & 0x3fu));
+		out[3] = (char)(0x80u | (cp & 0x3fu));
+		return 4;
+	}
+	return 0;
+}
+
+static int term_buf_append(char **buf, size_t *len, size_t *cap,
+	const char *s, size_t n)
+{
+	if (*len + n + 1 > *cap) {
+		size_t ncap = *cap == 0 ? 1024 : *cap * 2;
+		while (ncap < *len + n + 1)
+			ncap *= 2;
+		char *nb = realloc(*buf, ncap);
+		if (nb == NULL)
+			return -1;
+		*buf = nb;
+		*cap = ncap;
+	}
+	memcpy(*buf + *len, s, n);
+	*len += n;
+	(*buf)[*len] = '\0';
+	return 0;
+}
+
+char *tl_term_dump_text(const struct tl_term *t, size_t *out_len)
+{
+	if (out_len != NULL)
+		*out_len = 0;
+	if (t == NULL)
+		return NULL;
+	int sb = t->alt_screen ? 0 : t->sb_len;
+	int total = sb + t->rows;
+	/* Find the last non-blank line so trailing empty screen rows aren't dumped. */
+	int last_row = -1;
+	for (int y = total - 1; y >= 0; y--) {
+		int ncols = 0;
+		const struct tl_cell *row = tl_term_abs_row(t, y, &ncols);
+		if (row == NULL)
+			continue;
+		for (int x = ncols - 1; x >= 0; x--) {
+			if ((row[x].cp != ' ' && row[x].cp != 0) ||
+			    row[x].ncomb > 0) {
+				last_row = y;
+				break;
+			}
+		}
+		if (last_row >= 0)
+			break;
+	}
+
+	char *buf = NULL;
+	size_t len = 0, cap = 0;
+	for (int y = 0; y <= last_row; y++) {
+		int ncols = 0;
+		const struct tl_cell *row = tl_term_abs_row(t, y, &ncols);
+		int last_col = -1;
+		if (row != NULL) {
+			for (int x = ncols - 1; x >= 0; x--) {
+				if ((row[x].cp != ' ' && row[x].cp != 0) ||
+				    row[x].ncomb > 0) {
+					last_col = x;
+					break;
+				}
+			}
+		}
+		for (int x = 0; x <= last_col; x++) {
+			const struct tl_cell *c = &row[x];
+			if (c->cp == TL_CELL_WIDE_TAIL)
+				continue;
+			char u8[4];
+			size_t un = term_utf8_encode(c->cp == 0 ? ' ' : c->cp, u8);
+			if (un > 0 &&
+			    term_buf_append(&buf, &len, &cap, u8, un) != 0)
+				goto oom;
+			for (uint8_t i = 0; i < c->ncomb; i++) {
+				un = term_utf8_encode(c->comb[i], u8);
+				if (un > 0 &&
+				    term_buf_append(&buf, &len, &cap, u8, un) != 0)
+					goto oom;
+			}
+		}
+		if (term_buf_append(&buf, &len, &cap, "\n", 1) != 0)
+			goto oom;
+	}
+	if (buf == NULL) {
+		buf = malloc(1);
+		if (buf == NULL)
+			return NULL;
+		buf[0] = '\0';
+	}
+	if (out_len != NULL)
+		*out_len = len;
+	return buf;
+
+oom:
+	free(buf);
+	return NULL;
+}
+
+int tl_term_save_text(const struct tl_term *t, const char *path)
+{
+	if (t == NULL || path == NULL || path[0] == '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+	size_t len = 0;
+	char *text = tl_term_dump_text(t, &len);
+	if (text == NULL) {
+		errno = ENOMEM;
+		return -1;
+	}
+	int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+	if (fd < 0) {
+		int saved = errno;
+		free(text);
+		errno = saved;
+		return -1;
+	}
+	size_t done = 0;
+	while (done < len) {
+		ssize_t n = write(fd, text + done, len - done);
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			int saved = errno;
+			close(fd);
+			unlink(path);
+			free(text);
+			errno = saved;
+			return -1;
+		}
+		done += (size_t)n;
+	}
+	free(text);
+	if (close(fd) != 0)
+		return -1;
+	return 0;
 }

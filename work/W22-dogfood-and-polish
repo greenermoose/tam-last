@@ -1,0 +1,47 @@
+W22 DOGFOODING RECORD AND 0.3.1 DAILY-USE POLISH
+
+Date: 2026-11-28
+AI harness: Antigravity CLI 1.5.19
+AI model: Gemini 4 Neon (Medium)
+
+GUIDANCE
+
+  Fred: "I've been using tam-last instead of foot since Tamlinux 0.7.0.
+  Note that in the tam-last repo. Update the phases, plans, milestones,
+  and ROADMAP in this repo, then do the next work slice of tam-last."
+
+  Fred: "Approved. Proceed."
+
+DONE
+
+  - Recorded Fred's daily use of tam-last in place of foot since Tamlinux
+    0.7.0 (2026-11-26, with foot kept as fallback) across ROADMAP.md,
+    plans/P3-daily-parity.md, plans/P4-dogfood.md,
+    plans/P5-tamlinux-terminal.md, ideas/kwi.md, and ideas/synthesis.md.
+    Marked P4 0.3.0 done, P4 in progress, and bumped VERSION to 0.3.1.
+  - Added procedural Powerline (U+E0B0..E0BF, U+E0D2, U+E0D4), git-branch
+    (U+F5D0..F60D), and Legacy Computing sextant/wedge (U+1FB00..1FB6F)
+    symbols in src/font/symbols.c, dispatched from tl_box_draw().
+  - Added OSC 9;4 progress reporting in src/osc.c (bounded states 0..4,
+    percent 0..100, RIS reset) and top-edge progress strip rendering in
+    src/render.c and src/main.c (zero animation timers).
+  - Added scrollback + visible screen UTF-8 dump and O_EXCL (0600) file
+    save (tl_term_dump_text / tl_term_save_text in src/term.c), bound to
+    Ctrl+Shift+S with a 3s bottom-bar confirmation in src/main.c.
+  - Added Linux tcgetpgrp() + /proc/<pid>/comm foreground-process close
+    guard (confirm-close = yes default in src/config.c) and length-bounded,
+    sanitized fallback window titles in src/pty.c and src/main.c.
+  - Added unit tests in tests/test_render.c, tests/test_vt.c,
+    tests/test_modes.c, and tests/test_config.c. Verified make test
+    (4,668 checks + headless tam-pane), make sanitize (ASan/UBSan), and
+    readelf -d build/tam-last (libm.so.6 and libc.so.6 only).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Phase P4 dogfooding (0.3.x) is underway since Tamlinux 0.7.0. Try
+    0.3.1 in daily use; record any issues in bugs/ for 0.3.x fixes, then
+    move to P5 (1.0.0) only on Fred's word.

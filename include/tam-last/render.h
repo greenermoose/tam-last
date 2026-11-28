@@ -33,6 +33,11 @@ void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
 	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
 	const char *text);
 
+/* Draw (or clear) the subtle OSC 9;4 progress strip along the top edge.
+ * Returns the pixel height of the strip touched (0 if height <= 0). */
+int tl_render_progress(const struct tl_term *t, const struct tl_font *f,
+	const struct tl_palette *pal, uint32_t *pixels, int width, int height);
+
 struct tl_preedit {
 	const char *text;       /* UTF-8 preedit text, or NULL/empty */
 	int32_t cursor_begin;   /* byte offset in text, or -1 if hidden */
