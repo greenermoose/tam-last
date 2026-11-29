@@ -1,0 +1,39 @@
+W23 0.3.3: ALIGN WITH LIBTAM 0.17.0 UNICODE WIDTH TABLE
+
+Date: 2026-11-28
+AI harness: Antigravity CLI (agy)
+AI model: Gemini 4 Neon (Medium)
+Continues: W22
+
+
+GUIDANCE
+
+  Landed alongside libtam PH04 / P08 0.17.0 (approved 2026-11-28) so
+  tam-last's emulator grid and software renderer both measure display
+  width with libtam's built-in Unicode 17.0.0 table rather than libc
+  wcwidth().
+
+
+DONE
+
+  - src/render.c: replaced #include <wchar.h> with #include <tam_uni.h>
+    and migrated all four direct wcwidth((wchar_t)cp) calls (overlay bar,
+    preedit, utf8_display_cols, draw_utf8_clipped) to tam_uni_width(cp).
+  - src/term.c: added compile-time guard requiring libtam >= 0.17.0.
+  - tests/test_vt.c: added Unicode 15.0 emoji (U+1FA77, U+1F6DC, U+1FAE8
+    -> 2 cells each) and Regional Indicator (U+1F1E6 -> 1 cell) tests.
+  - VERSION: bumped 0.3.2 -> 0.3.3.
+  - Verified against libtam 0.17.0: make clean all test, make sanitize
+    (ASan/UBSan + headless tam-pane, test_vt 457 checks, test_render 507
+    checks), and readelf -d build/tam-last (libc.so.6 and libm.so.6 only).
+
+
+FAILED
+
+  - Nothing.
+
+
+HANDOFF
+
+  - Ready for Fred's hands-on check with libtam 0.17.0 (CJK, Unicode 15-17
+    emoji, and combining marks in tam-last).

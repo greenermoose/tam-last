@@ -5,7 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include <wchar.h>
+#include <tam_uni.h>
 
 static const uint32_t theme16[16] = {
 	0x1a1b26, 0xf7768e, 0x9ece6a, 0xe0af68,
@@ -268,7 +268,7 @@ void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
 	int x = 0;
 	while (pos < len && x < cols) {
 		uint32_t cp = utf8_next(text, len, &pos);
-		int w = wcwidth((wchar_t)cp);
+		int w = tam_uni_width(cp);
 		if (w < 0)
 			w = 1;
 		if (w == 0)
@@ -352,7 +352,7 @@ int tl_render_preedit(const struct tl_term *t, struct tl_font *f,
 			bar_placed = true;
 		}
 		uint32_t cp = utf8_next(pe->text, len, &pos);
-		int w = wcwidth((wchar_t)cp);
+		int w = tam_uni_width(cp);
 		if (w < 0)
 			w = 1;
 		if (w == 0) {
@@ -513,7 +513,7 @@ static int utf8_display_cols(const char *s)
 	int cols = 0;
 	while (pos < len) {
 		uint32_t cp = utf8_next(s, len, &pos);
-		int w = wcwidth((wchar_t)cp);
+		int w = tam_uni_width(cp);
 		if (w < 0)
 			w = 1;
 		cols += w;
@@ -535,7 +535,7 @@ static void draw_utf8_clipped(struct tl_font *f, const char *text, int max_cols,
 	int x = 0;
 	while (pos < len && x < limit) {
 		uint32_t cp = utf8_next(text, len, &pos);
-		int w = wcwidth((wchar_t)cp);
+		int w = tam_uni_width(cp);
 		if (w < 0)
 			w = 1;
 		if (w == 0)

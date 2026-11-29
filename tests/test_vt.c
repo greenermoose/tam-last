@@ -764,6 +764,25 @@ int main(void)
 		tl_term_free(&dt);
 	}
 
+	/* Unicode 17.0.0 width alignment with libtam 0.17.0 (0.3.3):
+	 * Unicode 15.0 emoji (U+1FA77, U+1F6DC, U+1FAE8) take 2 cells each;
+	 * Regional Indicators (U+1F1E6) take 1 cell individually. */
+	{
+		struct tl_term ut;
+		CHECK(tl_term_init(&ut, 20, 2) == 0);
+		const char *u = "\xf0\x9f\xa9\xb7\xf0\x9f\x9b\x9c\xf0\x9f\xab\xa8\xf0\x9f\x87\xa6";
+		tl_term_feed(&ut, u, strlen(u));
+		CHECK(ut.cx == 7 && ut.cy == 0);
+		CHECK(tl_term_cell(&ut, 0, 0)->cp == 0x1FA77);
+		CHECK(tl_term_cell(&ut, 1, 0)->cp == TL_CELL_WIDE_TAIL);
+		CHECK(tl_term_cell(&ut, 2, 0)->cp == 0x1F6DC);
+		CHECK(tl_term_cell(&ut, 3, 0)->cp == TL_CELL_WIDE_TAIL);
+		CHECK(tl_term_cell(&ut, 4, 0)->cp == 0x1FAE8);
+		CHECK(tl_term_cell(&ut, 5, 0)->cp == TL_CELL_WIDE_TAIL);
+		CHECK(tl_term_cell(&ut, 6, 0)->cp == 0x1F1E6);
+		tl_term_free(&ut);
+	}
+
 	/* Garbage never breaks the invariants. */
 	srand(1);
 	unsigned char junk[4096];

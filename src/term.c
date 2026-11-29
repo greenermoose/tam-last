@@ -11,6 +11,9 @@
 #include <unistd.h>
 
 #include <tam_uni.h>
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 17
+#error "tam-last needs libtam 0.17.0 or later"
+#endif
 
 #ifndef TL_VERSION
 #define TL_VERSION "unknown"
