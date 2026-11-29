@@ -59,7 +59,8 @@ void tl_header_close_rect(int width, int header_h,
 	int *x, int *y, int *w, int *h);
 
 /* Draw the top window header bar with title text, optional scrollback offset
- * indicator (when scroll_offset > 0), and top-right X close button. */
+ * indicator (when scroll_offset > 0), right-aligned "tam-last v<VERSION>"
+ * label, and top-right X close button. */
 void tl_render_header(struct tl_font *f, const struct tl_palette *pal,
 	uint32_t *pixels, int width, int header_h, int pad,
 	const char *title, int scroll_offset, bool focused,

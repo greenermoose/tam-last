@@ -401,15 +401,16 @@ int main(int argc, char **argv)
 		tl_term_free(&pt);
 	}
 
-	/* Window header bar, scrollback badge, and top-right X close button. */
+	/* Window header bar, version label, scrollback badge, and top-right X close button. */
 	{
 		struct tl_font hfont;
 		CHECK(tl_font_init(&hfont, fx.b, len, 9, 96, err, sizeof(err)) == 0);
+		tl_font_load_default_fallbacks(&hfont);
 		int hh = tl_header_height(&hfont, pad);
 		CHECK(hh > hfont.cell_h && hh < hfont.cell_h * 3);
 		CHECK(tl_header_height(NULL, pad) == 0);
 
-		int hw = 200;
+		int hw = 360;
 		int bx = -1, by = -1, bw = -1, bh = -1;
 		tl_header_close_rect(hw, hh, &bx, &by, &bw, &bh);
 		CHECK(by == 0 && bh == hh - 1 && bw == bh);
@@ -424,6 +425,19 @@ int main(int argc, char **argv)
 		uint32_t bg_focused = hpx[0];
 		CHECK(bg_focused != pal.bg);
 		CHECK(hpx[(hh - 1) * hw + 0] == pal.index[8]);
+
+		/* Right-aligned "tam-last v<VERSION>" label draws immediately before the X button. */
+		int ver_cols = (int)strlen("tam-last v" TL_VERSION);
+		int ver_x = bx - hfont.cell_w - ver_cols * hfont.cell_w;
+		CHECK(ver_x > pad + 2 * hfont.cell_w);
+		int ver_lit = 0;
+		for (int py = 0; py < hh - 1; py++) {
+			for (int px_i = ver_x; px_i < bx - hfont.cell_w; px_i++) {
+				if (hpx[py * hw + px_i] != bg_focused)
+					ver_lit++;
+			}
+		}
+		CHECK(ver_lit > 0);
 
 		tl_render_header(&hfont, &pal, hpx, hw, hh, pad, "A", 0, false,
 			false, false);
@@ -442,13 +456,15 @@ int main(int argc, char **argv)
 		CHECK(hpx[by * hw + bx] != pal.index[1] &&
 			hpx[by * hw + bx] != bg_focused);
 
-		/* Scrollback indicator draws a badge to the left of the X button. */
+		/* Scrollback indicator draws a badge to the left of the version label. */
+		int badge_sample_x = ver_x - hfont.cell_w * 2;
+		CHECK(badge_sample_x > pad + 2 * hfont.cell_w);
 		tl_render_header(&hfont, &pal, hpx, hw, hh, pad, "A", 0, true,
 			false, false);
-		uint32_t before_scroll = hpx[(hh / 2) * hw + (bx - hfont.cell_w * 2)];
+		uint32_t before_scroll = hpx[(hh / 2) * hw + badge_sample_x];
 		tl_render_header(&hfont, &pal, hpx, hw, hh, pad, "A", 42, true,
 			false, false);
-		uint32_t with_scroll = hpx[(hh / 2) * hw + (bx - hfont.cell_w * 2)];
+		uint32_t with_scroll = hpx[(hh / 2) * hw + badge_sample_x];
 		CHECK(with_scroll != before_scroll);
 
 		/* Narrow width and long title clip safely without OOB writes. */

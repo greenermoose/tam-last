@@ -7,6 +7,10 @@
 #include <string.h>
 #include <tam_uni.h>
 
+#ifndef TL_VERSION
+#define TL_VERSION "unknown"
+#endif
+
 static const uint32_t theme16[16] = {
 	0x1a1b26, 0xf7768e, 0x9ece6a, 0xe0af68,
 	0x7aa2f7, 0xad8ee6, 0x449dab, 0xa9b1d6,
@@ -653,14 +657,25 @@ void tl_render_header(struct tl_font *f, const struct tl_palette *pal,
 		return;
 	int text_x = pad > cw / 2 ? pad : cw / 2;
 	int text_y = body_h > ch ? (body_h - ch) / 2 : 0;
-	int text_right = bx - cw;
+	int right_x = bx - cw;
+
+	const char *ver_label = "tam-last v" TL_VERSION;
+	int vcols = utf8_display_cols(ver_label);
+	int ver_w = vcols * cw;
+	int ver_x = right_x - ver_w;
+	if (vcols > 0 && ver_x > text_x + 2 * cw) {
+		uint32_t ver_fg = focused ? pal->fg : dim(pal->fg);
+		draw_utf8_clipped(f, ver_label, vcols, ver_fg,
+			pixels, width, header_h, ver_x, text_y);
+		right_x = ver_x - cw;
+	}
 
 	if (scroll_offset > 0) {
 		char badge[32];
 		snprintf(badge, sizeof(badge), " \xe2\x86\x91%d ", scroll_offset);
 		int bcols = utf8_display_cols(badge);
 		int badge_w = bcols * cw;
-		int badge_x = bx - cw - badge_w;
+		int badge_x = right_x - badge_w;
 		if (badge_x > text_x + 2 * cw) {
 			uint32_t pill_bg = blend(bg, pal->index[3], 65);
 			int pill_y = text_y > 1 ? text_y - 1 : 0;
@@ -671,12 +686,12 @@ void tl_render_header(struct tl_font *f, const struct tl_palette *pal,
 				badge_w, pill_h, pill_bg);
 			draw_utf8_clipped(f, badge, bcols, pal->index[3],
 				pixels, width, header_h, badge_x, text_y);
-			text_right = badge_x - cw;
+			right_x = badge_x - cw;
 		}
 	}
 
-	if (title != NULL && title[0] != '\0' && text_right > text_x) {
-		int max_cols = (text_right - text_x) / cw;
+	if (title != NULL && title[0] != '\0' && right_x > text_x) {
+		int max_cols = (right_x - text_x) / cw;
 		uint32_t text_fg = focused ? pal->index[15] : pal->fg;
 		draw_utf8_clipped(f, title, max_cols, text_fg,
 			pixels, width, header_h, text_x, text_y);

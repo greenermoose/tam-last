@@ -76,8 +76,8 @@ $(B)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-# main.c and term.c report the version, so rebuild them when VERSION changes.
-$(B)/main.o $(B)/term.o: VERSION
+# main.c, term.c, and render.c report the version, so rebuild them when VERSION changes.
+$(B)/main.o $(B)/term.o $(B)/render.o: VERSION
 
 $(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM) tests/check.h
 	@mkdir -p $(@D)

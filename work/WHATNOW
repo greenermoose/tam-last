@@ -8,9 +8,16 @@ Updated: 2026-11-28, with W23
 
 STATE
 
-  Version 0.3.3 on branch dev (Phase P4 dogfooding in progress).
+  Version 0.3.4 on branch dev (Phase P4 dogfooding in progress).
   Fred has been using tam-last in place of foot since Tamlinux 0.7.0
   (2026-11-26), with foot kept installed as fallback (0.3.0 done).
+
+  Implemented and verified in 0.3.4:
+  - Right-aligned terminal name and version label ("tam-last v0.3.4",
+    built from TL_VERSION) in the window header bar immediately before
+    the top-right × close button (src/render.c, include/tam-last/render.h,
+    Makefile), with the optional scrollback offset badge placed to its
+    left and clean omission on narrow windows.
 
   Implemented and verified in 0.3.3 (W23):
   - Aligned with libtam 0.17.0's built-in Unicode 17.0.0 width table:
