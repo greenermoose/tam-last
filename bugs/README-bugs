@@ -89,3 +89,4 @@ IN THIS REPOSITORY
   for its status; the index does not repeat it.
 
   B1-blurry-text-on-scaled-outputs.md   Blurry text on scaled outputs
+  B2-client-exit-status-lost.md        tam-last --client sometimes exits 0 when its program failed
