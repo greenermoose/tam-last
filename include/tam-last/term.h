@@ -119,6 +119,11 @@ struct tl_sb_page {
 /* The right half of a wide character. */
 #define TL_CELL_WIDE_TAIL 0xFFFFFFFFu
 #define TL_CELL_COMB_MAX 2
+/* In ncomb: the cluster's code points after cp are in the terminal's
+ * cluster pool, at comb[0], comb[1] of them (see tl_cell_comb). */
+#define TL_CELL_COMB_POOL 0x80u
+/* The longest grapheme cluster a cell keeps, in code points. */
+#define TL_CLUSTER_MAX 32
 
 struct tl_cell {
 	uint32_t cp; /* ' ' when blank */
@@ -166,6 +171,21 @@ struct tl_term {
 	bool mouse_sgr; /* 1006 */
 	bool bracketed_paste; /* 2004 */
 	bool sync_output; /* 2026: synchronized update (BSU/ESU) */
+	/* 2027: a grapheme cluster (UAX #29) shares one cell and is as wide as
+	 * libtam's tam_uni_cluster_width says; on unless configured off. */
+	bool graphemes;
+	bool graphemes_default;
+	/* The cluster being printed: its cell, its base, the cursor after it
+	 * and the UAX #29 state, so the next code point can join it. */
+	bool gc_valid;
+	int gc_x, gc_y, gc_cx, gc_cy;
+	bool gc_wrap;
+	uint32_t gc_base, gc_last;
+	uint16_t gc_state;
+	/* Code points of clusters longer than a cell holds: append-only,
+	 * deduplicated against recent entries, capped at TL_CPOOL_MAX. */
+	uint32_t *cpool;
+	size_t cpool_len, cpool_cap;
 	uint8_t kitty_kbd[2][TL_KITTY_KBD_STACK_MAX]; /* 0 = primary, 1 = alt */
 	int kitty_kbd_top[2];
 	struct tl_sb_page sb_pages[TL_SB_RING_CAP];
@@ -225,6 +245,11 @@ unsigned tl_term_kitty_kbd_flags(const struct tl_term *t);
 /* Set both the active and default palette (used by OSC 104 / 110-112 / RIS). */
 void tl_term_set_palette(struct tl_term *t, const struct tl_palette *pal);
 void tl_term_set_osc52_policy(struct tl_term *t, enum tl_osc52_policy policy);
+/* Grapheme clusters per cell (DEC mode 2027) by default, or not. */
+void tl_term_set_graphemes(struct tl_term *t, bool on);
+/* The code points of c's cluster after c->cp: sets *out, returns how many. */
+size_t tl_cell_comb(const struct tl_term *t, const struct tl_cell *c,
+	const uint32_t **out);
 /* Append bytes to the PTY reply buffer (used by term.c and osc.c). */
 void tl_term_reply(struct tl_term *t, const void *data, size_t len);
 void tl_term_mark_all(struct tl_term *t);

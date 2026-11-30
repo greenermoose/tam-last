@@ -183,6 +183,18 @@ static int on_ini(void *user, const char *section, const char *name,
 			else
 				fprintf(stderr, "tam-last: config: bad confirm-close: %s\n",
 					value);
+		} else if (strcmp(name, "graphemes") == 0) {
+			if (strcmp(value, "yes") == 0 ||
+			    strcmp(value, "true") == 0 ||
+			    strcmp(value, "1") == 0)
+				cfg->graphemes = true;
+			else if (strcmp(value, "no") == 0 ||
+				 strcmp(value, "false") == 0 ||
+				 strcmp(value, "0") == 0)
+				cfg->graphemes = false;
+			else
+				fprintf(stderr, "tam-last: config: bad graphemes: %s\n",
+					value);
 		} else if (strcmp(name, "header") == 0) {
 			if (strcmp(value, "yes") == 0 ||
 			    strcmp(value, "true") == 0 ||
@@ -287,6 +299,7 @@ void tl_config_default(struct tl_config *cfg)
 	cfg->notify = TL_NOTIFY_UNFOCUSED;
 	cfg->confirm_close = true;
 	cfg->header = true;
+	cfg->graphemes = true;
 	tl_palette_default(&cfg->pal);
 }
 

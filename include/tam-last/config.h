@@ -27,6 +27,7 @@ struct tl_config {
 	enum tl_notify_policy notify;
 	bool confirm_close;
 	bool header;
+	bool graphemes; /* grapheme clusters per cell (DEC 2027) */
 	struct tl_palette pal;
 };
 

@@ -8,6 +8,18 @@ Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
 
 STATE
 
+  0.3.7 on dev: grapheme clusters per cell (libtam P08). In DEC mode 2027 (on by
+  default; CSI ? 2027 h/l, DECRQM; config graphemes = yes/no) a code
+  point that continues the last cluster (tam_uni_grapheme_break) joins
+  its cell, and the cell widens to two columns when the cluster needs it
+  (flags, VS16, keycaps). Clusters longer than the two inline marks go
+  to a capped, deduplicated per-terminal pool (cpool, 64 Ki code points)
+  so struct tl_cell does not grow; tl_cell_comb reads them for drawing,
+  selection and scrollback saves. Glyphs of a cluster are still drawn
+  overlaid; emoji shaping is not done. Programs that measure with
+  wcwidth (bash, vim) can disagree on ZWJ sequences: set
+  graphemes = no, or they can reset 2027.
+
   0.3.6 on dev: size, pad and colorN in the config and --size are parsed with libtam's
   strict tam_parse (libtam P04).
 

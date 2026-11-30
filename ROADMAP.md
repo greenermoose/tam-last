@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.6` (branch `dev`)
+- **Current version:** `0.3.7` (branch `dev`)
 - **Progress:** 3 of 6 phases done (P1–P3 done; P4 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -79,6 +79,9 @@ Recorded on 2026-11-28:
 | **0.3.2** | Client-side window header bar with live activity/title, subtle scrollback offset indicator, top-right `×` close button (`confirm-close` aware), and `header = yes`/`no` config | Done (2026-11-28) |
 | **0.3.3** | Align renderer and emulator widths with `libtam` 0.17.0 Unicode 17.0.0 width table | Done (2026-11-28) |
 | **0.3.4** | Show right-aligned `tam-last v0.3.4` label immediately before the `×` close button in the window header bar | Done (2026-11-28) |
+| **0.3.5** | Build against `libtam` 0.20.7, now the floor | Done (2026-11-30) |
+| **0.3.6** | Parse `size`, `pad`, `colorN` and `--size` with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
+| **0.3.7** | Grapheme clusters per cell (libtam P08): flags, ZWJ emoji, keycaps and combining marks share one cell sized by `tam_uni_cluster_width`; DEC mode 2027 (`CSI ? 2027 h/l`, DECRQM), on by default, `graphemes = yes`/`no` config | Done (2026-11-30) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase P5: The Tamlinux terminal (1.0.0) — [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md)

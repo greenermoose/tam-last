@@ -233,11 +233,15 @@ int main(void)
 
 	/* Combining characters stored with their base cell. */
 	fresh(10, 2);
-	feed("e\xcc\x81\xcc\x82\xcc\x83"); /* e + 3 combining marks; cap is 2 */
-	CHECK(tl_term_cell(&t, 0, 0)->cp == 'e' &&
-		tl_term_cell(&t, 0, 0)->ncomb == 2 &&
-		tl_term_cell(&t, 0, 0)->comb[0] == 0x0301 &&
-		tl_term_cell(&t, 0, 0)->comb[1] == 0x0302);
+	feed("e\xcc\x81\xcc\x82\xcc\x83"); /* e + 3 combining marks */
+	{
+		/* Grapheme clusters (2027) keep every mark; the third goes to
+		 * the cluster pool. */
+		const uint32_t *m = NULL;
+		CHECK(tl_term_cell(&t, 0, 0)->cp == 'e' &&
+			tl_cell_comb(&t, tl_term_cell(&t, 0, 0), &m) == 3 &&
+			m[0] == 0x0301 && m[1] == 0x0302 && m[2] == 0x0303);
+	}
 
 	/* Cursor styles (DECSCUSR). */
 	feed("\033[4 q");
@@ -795,6 +799,55 @@ int main(void)
 		tl_term_feed(&t, junk, sizeof(junk));
 		CHECK(t.cx >= 0 && t.cx < t.cols && t.cy >= 0 && t.cy < t.rows);
 		t.reply_len = 0;
+	}
+
+	/* --- Grapheme clusters per cell (DEC 2027, on by default) --- */
+	{
+		const uint32_t *m = NULL;
+		/* a, a flag (two regional indicators), b: the flag is one
+		 * two-cell cluster. */
+		fresh(20, 3);
+		feed("a\xf0\x9f\x87\xa8\xf0\x9f\x87\xa6" "b");
+		CHECK(tl_term_cell(&t, 1, 0)->cp == 0x1F1E8);
+		CHECK(tl_term_cell(&t, 2, 0)->cp == TL_CELL_WIDE_TAIL);
+		CHECK(tl_term_cell(&t, 3, 0)->cp == 'b');
+		CHECK(t.cx == 4);
+		CHECK(tl_cell_comb(&t, tl_term_cell(&t, 1, 0), &m) == 1 &&
+		      m[0] == 0x1F1E6);
+		/* A ZWJ family (five code points) in one wide cell, the tail of
+		 * the cluster in the pool. */
+		fresh(20, 3);
+		feed("\xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d"
+		     "\xf0\x9f\x91\xa7x");
+		CHECK(tl_term_cell(&t, 0, 0)->cp == 0x1F468);
+		CHECK(tl_term_cell(&t, 1, 0)->cp == TL_CELL_WIDE_TAIL);
+		CHECK(tl_term_cell(&t, 2, 0)->cp == 'x');
+		CHECK(tl_cell_comb(&t, tl_term_cell(&t, 0, 0), &m) == 4 &&
+		      m[3] == 0x1F467);
+		/* e + combining acute stays in one cell. */
+		fresh(20, 3);
+		feed("e\xcc\x81z");
+		CHECK(tl_term_cell(&t, 1, 0)->cp == 'z');
+		/* DECRQM reports the mode; resetting it gives the flag one cell
+		 * per code point again. */
+		t.reply_len = 0;
+		feed("\033[?2027$p");
+		CHECK(t.reply_len == 11 &&
+		      memcmp(t.reply, "\033[?2027;1$y", 11) == 0);
+		feed("\033[?2027l");
+		t.reply_len = 0;
+		feed("\033[?2027$p");
+		CHECK(t.reply_len == 11 &&
+		      memcmp(t.reply, "\033[?2027;2$y", 11) == 0);
+		feed("\r\033[K\xf0\x9f\x87\xa8\xf0\x9f\x87\xa6");
+		CHECK(t.cx == 2);
+		CHECK(tl_term_cell(&t, 1, 0)->cp == 0x1F1E6);
+		/* RIS restores the configured default. */
+		feed("\033c");
+		CHECK(t.graphemes);
+		tl_term_set_graphemes(&t, false);
+		feed("\033c");
+		CHECK(!t.graphemes);
 	}
 
 	tl_term_free(&t);

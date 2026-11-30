@@ -165,6 +165,14 @@ int main(int argc, char **argv)
 	CHECK(tl_config_load_string(&cfg, "[main]\nconfirm-close = bogus\n") == 0 &&
 		!cfg.confirm_close);
 
+	/* Grapheme clusters per cell, DEC 2027 (default true). */
+	tl_config_default(&cfg);
+	CHECK(cfg.graphemes);
+	CHECK(tl_config_load_string(&cfg, "[main]\ngraphemes = no\n") == 0 &&
+		!cfg.graphemes);
+	CHECK(tl_config_load_string(&cfg, "[main]\ngraphemes = yes\n") == 0 &&
+		cfg.graphemes);
+
 	/* Window header bar (default true). */
 	tl_config_default(&cfg);
 	CHECK(cfg.header);

@@ -171,8 +171,10 @@ void tl_render_rows(const struct tl_term *t, struct tl_font *f,
 					style |= TL_STYLE_ITALIC;
 				draw_glyph(f, c->cp, span, style, fg, pixels,
 					width, height, px0, py0);
-				for (uint8_t i = 0; i < c->ncomb; i++)
-					draw_glyph(f, c->comb[i], span, style,
+				const uint32_t *more = NULL;
+				size_t nmore = tl_cell_comb(t, c, &more);
+				for (size_t i = 0; i < nmore; i++)
+					draw_glyph(f, more[i], span, style,
 						fg, pixels, width, height, px0,
 						py0);
 			}

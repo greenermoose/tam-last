@@ -199,8 +199,10 @@ char *tl_sel_extract(const struct tl_term *t, const struct tl_sel *s,
 			size_t un = utf8_encode(c->cp, u8);
 			if (buf_append(&buf, &len, &cap, u8, un) != 0)
 				goto oom;
-			for (uint8_t i = 0; i < c->ncomb; i++) {
-				un = utf8_encode(c->comb[i], u8);
+			const uint32_t *more = NULL;
+			size_t nmore = tl_cell_comb(t, c, &more);
+			for (size_t i = 0; i < nmore; i++) {
+				un = utf8_encode(more[i], u8);
 				if (buf_append(&buf, &len, &cap, u8, un) != 0)
 					goto oom;
 			}

@@ -204,6 +204,8 @@ static void reset(struct tl_term *t)
 	t->mouse_sgr = false;
 	t->bracketed_paste = false;
 	t->sync_output = false;
+	t->graphemes = t->graphemes_default;
+	t->gc_valid = false;
 	memset(t->kitty_kbd, 0, sizeof(t->kitty_kbd));
 	t->kitty_kbd_top[0] = 0;
 	t->kitty_kbd_top[1] = 0;
@@ -232,6 +234,7 @@ int tl_term_init(struct tl_term *t, int cols, int rows)
 	t->rows = rows;
 	t->next_link_id = 1;
 	t->osc52_policy = TL_OSC52_WRITE;
+	t->graphemes_default = true;
 	tl_palette_default(&t->default_pal);
 	t->pal = t->default_pal;
 	if (gethostname(t->hostname, sizeof(t->hostname) - 1) == 0)
@@ -258,6 +261,9 @@ void tl_term_free(struct tl_term *t)
 	t->cells = NULL;
 	t->alt_cells = NULL;
 	t->dirty_rows = NULL;
+	free(t->cpool);
+	t->cpool = NULL;
+	t->cpool_len = t->cpool_cap = 0;
 }
 
 static struct tl_cell *resize_grid(const struct tl_cell *old, int old_cols,
@@ -460,13 +466,139 @@ static uint32_t dec_gfx_map(uint32_t cp)
 	return map[cp - 0x5f];
 }
 
+/* ---- Grapheme clusters (DEC mode 2027) --------------------------------- */
+
+#define TL_CPOOL_MAX 65536u
+
+size_t tl_cell_comb(const struct tl_term *t, const struct tl_cell *c,
+	const uint32_t **out)
+{
+	if (c->ncomb & TL_CELL_COMB_POOL) {
+		*out = t->cpool + c->comb[0];
+		return c->comb[1];
+	}
+	*out = c->comb;
+	return c->ncomb;
+}
+
+/* Store n code points in the pool (reusing a recent identical run) and set
+ * *off. False when the pool is full. */
+static bool cpool_put(struct tl_term *t, const uint32_t *cps, size_t n,
+	uint32_t *off)
+{
+	size_t from = t->cpool_len > 256 ? t->cpool_len - 256 : 0;
+	for (size_t i = from; i + n <= t->cpool_len; i++) {
+		if (memcmp(t->cpool + i, cps, n * sizeof(*cps)) == 0) {
+			*off = (uint32_t)i;
+			return true;
+		}
+	}
+	if (t->cpool_len + n > TL_CPOOL_MAX)
+		return false;
+	if (t->cpool_len + n > t->cpool_cap) {
+		size_t cap = t->cpool_cap ? t->cpool_cap * 2 : 256;
+		while (cap < t->cpool_len + n)
+			cap *= 2;
+		if (cap > TL_CPOOL_MAX)
+			cap = TL_CPOOL_MAX;
+		uint32_t *p = realloc(t->cpool, cap * sizeof(*p));
+		if (p == NULL)
+			return false;
+		t->cpool = p;
+		t->cpool_cap = cap;
+	}
+	memcpy(t->cpool + t->cpool_len, cps, n * sizeof(*cps));
+	*off = (uint32_t)t->cpool_len;
+	t->cpool_len += n;
+	return true;
+}
+
+/* Add cp to c's cluster. False when it cannot be kept. */
+static bool cell_cluster_add(struct tl_term *t, struct tl_cell *c, uint32_t cp)
+{
+	if (!(c->ncomb & TL_CELL_COMB_POOL) && c->ncomb < TL_CELL_COMB_MAX) {
+		c->comb[c->ncomb++] = cp;
+		return true;
+	}
+	const uint32_t *old = NULL;
+	size_t n = tl_cell_comb(t, c, &old);
+	if (n + 1 >= TL_CLUSTER_MAX)
+		return false;
+	uint32_t tmp[TL_CLUSTER_MAX];
+	memcpy(tmp, old, n * sizeof(*tmp));
+	tmp[n] = cp;
+	uint32_t off = 0;
+	if (!cpool_put(t, tmp, n + 1, &off))
+		return false;
+	c->comb[0] = off;
+	c->comb[1] = (uint32_t)(n + 1);
+	c->ncomb = TL_CELL_COMB_POOL;
+	return true;
+}
+
+static int cell_cluster_width(const struct tl_term *t, const struct tl_cell *c)
+{
+	char u8[TL_CLUSTER_MAX * 4];
+	size_t len = tam_utf8_encode(c->cp, u8);
+	const uint32_t *more = NULL;
+	size_t n = tl_cell_comb(t, c, &more);
+	for (size_t i = 0; i < n && len + 4 <= sizeof(u8); i++)
+		len += tam_utf8_encode(more[i], u8 + len);
+	return tam_uni_cluster_width(u8, len);
+}
+
+/* Join cp to the cluster just printed. False when cp starts a new one. */
+static bool cluster_join(struct tl_term *t, uint32_t cp)
+{
+	if (!t->graphemes || !t->gc_valid || t->gc_cx != t->cx ||
+	    t->gc_cy != t->cy || t->gc_wrap != t->wrap_next) {
+		t->gc_state = 0;
+		t->gc_last = cp;
+		return false;
+	}
+	bool brk = tam_uni_grapheme_break(t->gc_last, cp, &t->gc_state);
+	t->gc_last = cp;
+	if (brk)
+		return false;
+	struct tl_cell *c = tl_term_cell(t, t->gc_x, t->gc_y);
+	if (c->cp != t->gc_base)
+		return false;
+	bool wide = t->gc_x + 1 < t->cols &&
+		tl_term_cell(t, t->gc_x + 1, t->gc_y)->cp == TL_CELL_WIDE_TAIL;
+	if (!cell_cluster_add(t, c, cp))
+		return true; /* too long to keep: drop it, keep the width */
+	if (!wide && cell_cluster_width(t, c) == 2 && !t->wrap_next &&
+	    t->cx == t->gc_x + 1 && t->cx < t->cols) {
+		/* A flag, VS16 or keycap made the cluster wide. */
+		unwide(t, t->cx, t->cy);
+		struct tl_cell *tail = tl_term_cell(t, t->cx, t->cy);
+		*tail = *c;
+		tail->cp = TL_CELL_WIDE_TAIL;
+		tail->ncomb = 0;
+		if (t->cx + 1 >= t->cols) {
+			t->cx = t->cols - 1;
+			t->wrap_next = t->autowrap;
+		} else {
+			t->cx++;
+		}
+	}
+	mark_row(t, t->gc_y);
+	t->gc_cx = t->cx;
+	t->gc_cy = t->cy;
+	t->gc_wrap = t->wrap_next;
+	return true;
+}
+
 void tl_term_print(struct tl_term *t, uint32_t cp)
 {
 	if (t->dec_gfx && cp >= 0x5f && cp <= 0x7e)
 		cp = dec_gfx_map(cp);
 
+	if (cluster_join(t, cp))
+		return;
 	int w = tam_uni_width(cp);
 	if (w == 0) {
+		t->gc_valid = false;
 		if (cp < 0x20)
 			return;
 		int px = t->wrap_next ? t->cx : (t->cx > 0 ? t->cx - 1 : -1);
@@ -481,8 +613,10 @@ void tl_term_print(struct tl_term *t, uint32_t cp)
 		}
 		return;
 	}
-	if (w < 0 || w > t->cols)
+	if (w < 0 || w > t->cols) {
+		t->gc_valid = false;
 		return;
+	}
 	if (t->wrap_next && t->autowrap) {
 		t->cx = 0;
 		linefeed(t);
@@ -508,6 +642,9 @@ void tl_term_print(struct tl_term *t, uint32_t cp)
 		c[1].cp = TL_CELL_WIDE_TAIL;
 	}
 	mark_row(t, t->cy);
+	t->gc_x = t->cx;
+	t->gc_y = t->cy;
+	t->gc_base = cp;
 	if (t->cx + w >= t->cols) {
 		t->cx = t->cols - 1;
 		t->wrap_next = t->autowrap;
@@ -515,6 +652,10 @@ void tl_term_print(struct tl_term *t, uint32_t cp)
 		t->cx += w;
 		t->wrap_next = false;
 	}
+	t->gc_valid = true;
+	t->gc_cx = t->cx;
+	t->gc_cy = t->cy;
+	t->gc_wrap = t->wrap_next;
 }
 
 void tl_term_control(struct tl_term *t, unsigned char c)
@@ -787,6 +928,10 @@ static void dec_mode(struct tl_term *t, const struct tl_csi *c, bool on)
 		case 2026:
 			t->sync_output = on;
 			break;
+		case 2027:
+			t->graphemes = on;
+			t->gc_valid = false;
+			break;
 		default: break;
 		}
 	}
@@ -874,6 +1019,7 @@ static void decrqm_dec(struct tl_term *t, const struct tl_csi *c)
 	case 1006: status = t->mouse_sgr ? 1 : 2; break;
 	case 2004: status = t->bracketed_paste ? 1 : 2; break;
 	case 2026: status = t->sync_output ? 1 : 2; break;
+	case 2027: status = t->graphemes ? 1 : 2; break;
 	default: status = 0; break;
 	}
 	char buf[32];
@@ -1082,6 +1228,13 @@ void tl_term_set_osc52_policy(struct tl_term *t, enum tl_osc52_policy policy)
 	t->osc52_policy = policy;
 }
 
+void tl_term_set_graphemes(struct tl_term *t, bool on)
+{
+	t->graphemes_default = on;
+	t->graphemes = on;
+	t->gc_valid = false;
+}
+
 void tl_term_osc52_clear_write(struct tl_term *t)
 {
 	free(t->osc52_write_data);
@@ -1277,8 +1430,10 @@ char *tl_term_dump_text(const struct tl_term *t, size_t *out_len)
 			if (un > 0 &&
 			    term_buf_append(&buf, &len, &cap, u8, un) != 0)
 				goto oom;
-			for (uint8_t i = 0; i < c->ncomb; i++) {
-				un = term_utf8_encode(c->comb[i], u8);
+			const uint32_t *more = NULL;
+			size_t nmore = tl_cell_comb(t, c, &more);
+			for (size_t i = 0; i < nmore; i++) {
+				un = term_utf8_encode(more[i], u8);
 				if (un > 0 &&
 				    term_buf_append(&buf, &len, &cap, u8, un) != 0)
 					goto oom;

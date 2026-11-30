@@ -1870,6 +1870,7 @@ static int session_create(struct tl_server *srv,
 		return -1;
 	}
 	tl_term_set_palette(&a->term, &a->cfg.pal);
+	tl_term_set_graphemes(&a->term, a->cfg.graphemes);
 	tl_term_set_osc52_policy(&a->term,
 		(req->flags & TL_IPC_F_OSC52_SET) ?
 		(enum tl_osc52_policy)req->osc52 : a->cfg.osc52);
