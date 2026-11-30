@@ -1,0 +1,47 @@
+W24 0.3.8: DEVANAGARI FALLBACK FONT
+
+Date: 2026-11-30
+AI harness: Muse Code 1.4.25
+AI model: Muse Spark
+
+
+GUIDANCE
+
+  Fred: "The sentence that starts, 'In Devanagari,' there are
+  missing glyphs. Find the root cause and fix. Is it a problem
+  with tam-last or tam? Which font should be used to show the
+  correct glyphs for those Unicode characters?"
+  Fred: "commit"
+
+
+DONE
+
+  - Root cause is tam-last, not tam. The tam corpus page holds
+    valid UTF-8 for U+0915, U+093F, U+094D and `tam show` emits
+    it intact; tam-last mapped all three to .notdef because no
+    loaded font covers Devanagari (fc-list :charset=0915 proves
+    it: only the Noto Devanagari families do).
+  - src/font/font.c: added /usr/share/fonts/noto/
+    NotoSansDevanagari-Regular.ttf (noto-fonts) to known_fallbacks.
+  - include/tam-last/font.h: TL_FONT_FALLBACK_MAX 4 -> 5 so the
+    new entry loads even where every listed fallback exists.
+  - tests/test_render.c: new check that some loaded face maps
+    U+0915, U+093F and U+094D (runs when the Noto file exists).
+  - VERSION/ROADMAP.md: bumped 0.3.7 -> 0.3.8.
+  - make test: test_wire/vt/ttf/keys/render/config/modes pass
+    (test_render 516 checks, 0 failed); --version and terminfo
+    ok; headless skipped (no tam-pane build here).
+
+
+FAILED
+
+  - test_ipc: 12 checks fail with socket(): Operation not
+    permitted. Environmental: this sandbox denies socket
+    creation (a bare Python AF_UNIX socket fails the same way),
+    unrelated to the change.
+
+
+HANDOFF
+
+  - 0.3.8 is on dev for Fred's dogfood; untested on a live
+    desktop (no windows were opened here).

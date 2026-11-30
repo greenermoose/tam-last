@@ -17,7 +17,7 @@ enum {
 	TL_STYLE_BOLD_ITALIC = 3
 };
 
-#define TL_FONT_FALLBACK_MAX 4
+#define TL_FONT_FALLBACK_MAX 5
 
 struct tl_face {
 	void *map;

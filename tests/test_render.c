@@ -276,6 +276,23 @@ int main(int argc, char **argv)
 				sum += gc->mask[i];
 			CHECK(sum > 0);
 		}
+		/* Devanagari fallback (abugida page: U+0915 KA, U+093F
+		 * vowel sign I, U+094D virama): some loaded face must
+		 * map each, so they never render as .notdef tofu. */
+		if (access("/usr/share/fonts/noto/NotoSansDevanagari-Regular.ttf",
+				R_OK) == 0) {
+			static const uint32_t deva[] = { 0x0915, 0x093F, 0x094D };
+			for (size_t dc = 0; dc < 3; dc++) {
+				int found = tl_ttf_glyph(&font.ttf,
+					deva[dc]) != 0;
+				for (size_t fi = 0;
+				     !found && fi < font.nfallbacks; fi++)
+					found = tl_ttf_glyph(
+						&font.fallbacks[fi].ttf,
+						deva[dc]) != 0;
+				CHECK(found);
+			}
+		}
 		CHECK(tl_term_init(&t, 64, 14) == 0);
 		feed(&t, "\033[32mfred@bosgame\033[0m:\033[34m~/Code/tamlinux/tam-last\033[0m$ ls --color\r\n"
 			"\033[1;34march\033[0m  \033[1;34mbuild\033[0m  COPYRIGHT  LICENSE  Makefile  README\r\n"
