@@ -2405,13 +2405,14 @@ int main(int argc, char **argv)
 			font_path = argv[++i];
 		} else if ((strcmp(s, "-s") == 0 || strcmp(s, "--size") == 0) &&
 			   i + 1 < argc) {
-			char *end;
-			pt = strtof(argv[++i], &end);
-			if (*end != '\0' || pt < 3 || pt > 200) {
+			double d = 0;
+			const char *v = argv[++i];
+			if (tam_parse_f64(v, strlen(v), 0, &d) != 0 || d < 3 || d > 200) {
 				fprintf(stderr, "tam-last: bad size: %s\n",
 					argv[i]);
 				return 2;
 			}
+			pt = (float)d;
 			pt_set = true;
 		} else if ((strcmp(s, "-l") == 0 || strcmp(s, "--layout") == 0) &&
 			   i + 1 < argc) {

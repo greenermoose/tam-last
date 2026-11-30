@@ -142,18 +142,17 @@ static int on_ini(void *user, const char *section, const char *name,
 				fprintf(stderr, "tam-last: config: bad term: %s\n",
 					value);
 		} else if (strcmp(name, "size") == 0) {
-			char *end = NULL;
-			float v = strtof(value, &end);
-			if (end != value && *end == '\0' && v >= 3.0f &&
-			    v <= 200.0f)
-				cfg->size = v;
+			double v = 0;
+			if (tam_parse_f64(value, strlen(value), 0, &v) == 0 &&
+			    v >= 3.0 && v <= 200.0)
+				cfg->size = (float)v;
 			else
 				fprintf(stderr, "tam-last: config: bad size: %s\n",
 					value);
 		} else if (strcmp(name, "pad") == 0) {
-			char *end = NULL;
-			long v = strtol(value, &end, 10);
-			if (end != value && *end == '\0' && v >= 0 && v <= 64)
+			int64_t v = 0;
+			if (tam_parse_i64(value, strlen(value), 10, 0, &v) == 0 &&
+			    v >= 0 && v <= 64)
 				cfg->pad = (int)v;
 			else
 				fprintf(stderr, "tam-last: config: bad pad: %s\n",
@@ -267,9 +266,8 @@ static int on_ini(void *user, const char *section, const char *name,
 			if (parse_hex_color(value, &c) == 0)
 				cfg->pal.index[8 + (name[6] - '0')] = c;
 		} else if (strncmp(name, "color", 5) == 0) {
-			char *end = NULL;
-			long idx = strtol(name + 5, &end, 10);
-			if (end != name + 5 && *end == '\0' &&
+			int64_t idx = 0;
+			if (tam_parse_i64(name + 5, strlen(name + 5), 10, 0, &idx) == 0 &&
 			    idx >= 0 && idx < 16 &&
 			    parse_hex_color(value, &c) == 0)
 				cfg->pal.index[idx] = c;
