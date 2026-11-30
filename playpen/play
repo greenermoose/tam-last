@@ -1,7 +1,7 @@
 #!/bin/sh
 # Interactive demo menu for tam-last.
-# Run ./sandbox/play from any terminal to launch build/tam-last with the menu,
-# or ./sandbox/play --in-term to run inside the current terminal.
+# Run ./playpen/play from any terminal to launch build/tam-last with the menu,
+# or ./playpen/play --in-term to run inside the current terminal.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$DIR/.." && pwd)
@@ -19,7 +19,7 @@ fi
 while :; do
 	printf '\033[2J\033[H'
 	printf '\033[1;36m╔══════════════════════════════════════════════════════╗\033[0m\n'
-	printf '\033[1;36m║\033[0m  \033[1mtam-last sandbox\033[0m  (built version: \033[33m%s\033[0m)           \033[1;36m║\033[0m\n' \
+	printf '\033[1;36m║\033[0m  \033[1mtam-last playpen\033[0m  (built version: \033[33m%s\033[0m)           \033[1;36m║\033[0m\n' \
 		"$(tr -d '[:space:]' < "$ROOT/VERSION")"
 	printf '\033[1;36m╚══════════════════════════════════════════════════════╝\033[0m\n\n'
 	printf '  \033[1;32m1\033[0m  Looks (0.0.5)       bold/italic, box drawing, blocks, Braille, fallback\n'
@@ -27,7 +27,7 @@ while :; do
 	printf '  \033[1;32m3\033[0m  Scrollback & Paste  250 lines, wheel/Shift+PgUp, select, copy, paste\n'
 	printf '  \033[1;32m4\033[0m  Mouse Canvas        interactive SGR 1006 paint grid + Shift bypass\n'
 	printf '  \033[1;32m5\033[0m  Full-Screen (0.0.3) alt screen, scroll region, cursor styles, DEC gfx\n'
-	printf '  \033[1;32m6\033[0m  Gruvbox Config      open a new window with sandbox/theme-gruvbox.ini\n'
+	printf '  \033[1;32m6\033[0m  Gruvbox Config      open a new window with playpen/theme-gruvbox.ini\n'
 	printf '  \033[1;32m7\033[0m  Kitty Keys (0.1.0)  progressive flags, CSI u, release/repeat, alt keys\n'
 	printf '  \033[1;32m8\033[0m  Key Trace (0.1.1)   open a new --keys window and compare pty bytes\n'
 	printf '  \033[1;32m9\033[0m  Layouts (0.1.2)     open us-intl with --keys: AltGr, dead keys, Compose\n'

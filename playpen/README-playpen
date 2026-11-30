@@ -1,0 +1,63 @@
+PLAYPEN
+
+This folder holds fun ways to test out and play with this repository's
+project by hand. Anyone visiting playpen/ should find things to run and
+try that show off and test the repository's capabilities, separate from
+automated tests (tests/) and developer helpers (tools/).
+
+
+WHAT GOES HERE
+
+  Interactive demos, runnable scripts, sample input files, throwaway
+  configs, and small compiled programs that let someone exercise the
+  project and see what it can do.
+
+  Where a demo is compiled, build the runnable binary into playpen/ (for
+  example via make or make playpen) and remove it in make clean. Track
+  only the source code in Git; list compiled binaries and other build
+  artifacts in .gitignore.
+
+  Nothing here is installed by make install, and make test does not rely
+  on it.
+
+
+IN THIS REPOSITORY
+
+
+  Interactive demos and throwaway configs for playing with tam-last by
+  hand without touching ~/.config/tam-last/tam-last.ini. Run any demo
+  directly from the repository root (it launches build/tam-last), or
+  start with the menu:
+
+    ./playpen/play             interactive menu of all demos
+    ./playpen/demo-looks       0.0.5: bold/italic, box drawing, blocks,
+                               Braille wave, and fallback symbols
+    ./playpen/demo-colors      16-color, 256-color, and 24-bit gradients
+    ./playpen/demo-scrollback  0.0.4: 250 lines for wheel, Shift+PgUp,
+                               selection, clipboard, and bracketed paste
+    ./playpen/demo-mouse       0.0.4: interactive SGR mouse paint canvas
+                               (wheel changes color, Shift bypasses)
+    ./playpen/demo-fullscreen  0.0.3: alt screen, scroll region, cursor
+                               styles, DEC line-drawing, combining marks
+    ./playpen/demo-config      0.0.5: launches tam-last with the
+                               throwaway playpen/theme-gruvbox.ini
+    ./playpen/demo-kitty       0.1.0: interactive kitty keyboard protocol
+                               viewer (toggle flags 1..16 with F1..F5)
+    ./playpen/demo-keys        0.1.1: launches tam-last --keys with a raw
+                               receiver to compare trace vs pty bytes
+    ./playpen/demo-layouts     0.1.2: launches tam-last --keys --layout us-intl
+                               (or another layout) for AltGr, dead keys & Compose
+    ./playpen/demo-ime         0.1.3: launches tam-last --keys with a raw UTF-8
+                               receiver for text-input-v3 input methods
+    ./playpen/demo-osc         0.2.0: window titles, OSC 7/8/52 policy, and
+                               OSC 4/10/11/12/104 color queries and live swaps
+    ./playpen/demo-queries     0.2.1: DA2, XTVERSION, DECRQM, DEC 2026
+                               synchronized output, and tam-last terminfo
+    ./playpen/demo-daily       0.2.2: scrollback search (Ctrl+Shift+R), URL
+                               mode (Ctrl+Shift+O), and OSC 777/99 notifications
+    ./playpen/demo-server      0.2.3: tam-last --server and --client (one
+                               process, many windows, shared font cache)
+    playpen/theme-gruvbox.ini  sample tam_ini config (Gruvbox, 11 pt)
+
+  Pass --in-term to any demo script to run it in the current terminal
+  instead of spawning a new build/tam-last window.

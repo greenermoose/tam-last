@@ -1,6 +1,6 @@
 #!/bin/sh
 # Showcase tam-last 0.0.5 configuration (-c / tam_ini) using the throwaway
-# Gruvbox Dark theme in sandbox/theme-gruvbox.ini (11 pt, 12 px padding).
+# Gruvbox Dark theme in playpen/theme-gruvbox.ini (11 pt, 12 px padding).
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$DIR/.." && pwd)
