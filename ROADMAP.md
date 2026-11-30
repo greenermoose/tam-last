@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.4` (branch `dev`)
+- **Current version:** `0.3.5` (branch `dev`)
 - **Progress:** 3 of 6 phases done (P1–P3 done; P4 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
