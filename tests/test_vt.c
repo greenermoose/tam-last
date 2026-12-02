@@ -282,6 +282,14 @@ int main(void)
 	tl_term_reset_view(&t);
 	CHECK(t.view_offset == 0);
 
+	/* Scroll view is a no-op on the alternate screen, so plain PgUp/PgDn
+	 * can safely fall through to fullscreen apps there. */
+	feed("\033[?1049h");
+	tl_term_scroll_view(&t, 1);
+	CHECK(t.view_offset == 0);
+	feed("\033[?1049l");
+	CHECK(!t.alt_screen && t.sb_len == 1 && t.view_offset == 0);
+
 	/* Word, line, and char selection extraction. */
 	struct tl_sel sel;
 	tl_sel_start(&sel, &t, 7, 0, TL_SEL_WORD); /* "beta" on abs_y 0 */

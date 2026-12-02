@@ -24,7 +24,7 @@ while :; do
 	printf '\033[1;36m╚══════════════════════════════════════════════════════╝\033[0m\n\n'
 	printf '  \033[1;32m1\033[0m  Looks (0.0.5)       bold/italic, box drawing, blocks, Braille, fallback\n'
 	printf '  \033[1;32m2\033[0m  Colors              16-color, 256-color cube, and 24-bit RGB gradients\n'
-	printf '  \033[1;32m3\033[0m  Scrollback & Paste  250 lines, wheel/Shift+PgUp, select, copy, paste\n'
+	printf '  \033[1;32m3\033[0m  Scrollback & Paste  250 lines, wheel/PgUp, select, copy, paste\n'
 	printf '  \033[1;32m4\033[0m  Mouse Canvas        interactive SGR 1006 paint grid + Shift bypass\n'
 	printf '  \033[1;32m5\033[0m  Full-Screen (0.0.3) alt screen, scroll region, cursor styles, DEC gfx\n'
 	printf '  \033[1;32m6\033[0m  Gruvbox Config      open a new window with playpen/theme-gruvbox.ini\n'

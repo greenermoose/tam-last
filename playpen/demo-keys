@@ -60,7 +60,7 @@ def header():
     write("  - Type a, Shift+A, Ctrl+C, Ctrl+H, or Up arrow.\r\n")
     write("  - Tap Left Shift or Left Ctrl alone (0 bytes in legacy; CSI u in kitty=31).\r\n")
     write("  - Hold a key down for 1s to see \"repeat\", then let go to see \"release\".\r\n")
-    write("  - Press Shift+PgUp to see a terminal shortcut ([scroll-up], 0 pty bytes).\r\n\r\n")
+    write("  - Press PgUp to see a terminal shortcut ([scroll-up], 0 pty bytes).\r\n\r\n")
 
 def is_ctrl_q(data):
     if data == b"\x11":

@@ -20,7 +20,7 @@ for i in range(1, 251):
         f"\033[1mbold-{i}\033[0m  \033[3mitalic-{i}\033[0m  ──┼──\n")
 
 out("\n\033[1;36m=== tam-last 0.0.4: Scrollback, Selection & Bracketed Paste ===\033[0m\n")
-out("  • Scroll up/down: mouse wheel or Shift+PgUp / Shift+PgDn\n")
+out("  • Scroll up/down: mouse wheel or PgUp / PgDn (Shift+PgUp also works)\n")
 out("  • Select text:    drag (char), double-click (word), triple-click (line)\n")
 out("  • Copy / Paste:   Ctrl+Shift+C / Ctrl+Shift+V, or middle-click / Shift+Insert\n")
 out("  • Bracketed paste (DECSET 2004) is ON below — paste something and press Enter!\n")

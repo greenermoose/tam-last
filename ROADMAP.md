@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.8` (branch `dev`)
+- **Current version:** `0.3.9` (branch `dev`)
 - **Progress:** 3 of 6 phases done (P1–P3 done; P4 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -83,6 +83,7 @@ Recorded on 2026-11-28:
 | **0.3.6** | Parse `size`, `pad`, `colorN` and `--size` with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
 | **0.3.7** | Grapheme clusters per cell (libtam P08): flags, ZWJ emoji, keycaps and combining marks share one cell sized by `tam_uni_cluster_width`; DEC mode 2027 (`CSI ? 2027 h/l`, DECRQM), on by default, `graphemes = yes`/`no` config | Done (2026-11-30) |
 | **0.3.8** | Devanagari fallback font (`NotoSansDevanagari-Regular.ttf`) so Indic scripts never render as `.notdef` tofu; `TL_FONT_FALLBACK_MAX` 4 → 5 | Done (2026-11-30) |
+| **0.3.9** | Plain `PgUp`/`PgDn` scrolls scrollback on the main screen (e.g. at the `tam-clam` prompt); alternate-screen and mouse-reporting apps still receive the key | In progress |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase P5: The Tamlinux terminal (1.0.0) — [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md)

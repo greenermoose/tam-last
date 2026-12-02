@@ -1364,6 +1364,24 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		draw(a, false);
 		return;
 	}
+	/* Plain PgUp/PgDn scrolls scrollback on the main screen when no
+	 * mouse-reporting app owns the wheel/keys (e.g. tam-clam at its
+	 * prompt). On the alternate screen or under mouse reporting the
+	 * key still goes to the child (less, editors), which consumes it. */
+	if (code == TL_KEY_PAGEUP && mods == 0 &&
+	    !a->term.alt_screen && !mouse_reporting(a)) {
+		trace_shortcut(a, code, "scroll-up");
+		tl_term_scroll_view(&a->term, page);
+		draw(a, false);
+		return;
+	}
+	if (code == TL_KEY_PAGEDOWN && mods == 0 &&
+	    !a->term.alt_screen && !mouse_reporting(a)) {
+		trace_shortcut(a, code, "scroll-down");
+		tl_term_scroll_view(&a->term, -page);
+		draw(a, false);
+		return;
+	}
 	if ((code == TL_KEY_C && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) ||
 	    (code == TL_KEY_INSERT && mods == TL_MOD_CTRL)) {
 		trace_shortcut(a, code, "copy");
