@@ -3,12 +3,19 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-05, with 0.3.8 (W25)
+Updated: 2026-12-05, with 0.3.11 (W26)
 
 
 STATE
 
-  0.3.8 on dev: Selection highlight persist fix (W25). The selection
+  0.3.11 on dev: Fix copy broken by modifier-key selection clear (W26).
+  Commit 37daf37 called tl_sel_clear() unconditionally in on_key(), so
+  pressing Ctrl or Shift cleared the selection before Ctrl+Shift+C or
+  Ctrl+Insert could copy. Selection now clears only on non-modifier
+  keystrokes, and marks all rows dirty on keystroke and focus-out clears
+  so reverse-video highlights always redraw cleanly.
+
+  0.3.10 on dev: Selection highlight persist fix (W25). The selection
   highlight persisted after `clear` command because tl_sel_clear() was
   never called; added cleared flag to tl_term tracking CSI 2J/3J and
   explicit deactivation on clear, keystroke, new selection, focus loss.
@@ -101,9 +108,9 @@ NEXT
 
 WAITING FOR FRED
 
-  - Try the 0.3.8 build in daily use (0.3.1 polish plus header
+  - Try the 0.3.11 build in daily use (0.3.1 polish plus header
     bar, libtam width table, strict number parsing, grapheme
-    clusters, Devanagari fallback, and selection clear fix).
+    clusters, Devanagari fallback, and selection clear/copy fixes).
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
     graphics (P3); whether foot stays available as an optional package
     (P5); server-mode OOM scope and libtam VT consumer (P6).

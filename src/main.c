@@ -1467,7 +1467,11 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 			}
 		}
 	}
-	tl_sel_clear(&a->sel);
+	if (!tl_key_is_modifier(code) && a->sel.active) {
+		tl_sel_clear(&a->sel);
+		tl_term_mark_all(&a->term);
+		draw(a, false);
+	}
 
 	send_key(a, code, TL_KEY_PRESS);
 	if (!tl_key_is_modifier(code) && a->repeat_rate > 0) {
@@ -1683,7 +1687,10 @@ static void on_focus_out(void *ud)
 	tl_kbd_leave(&a->kbd);
 	tl_compose_reset(&a->compose);
 	a->repeat_code = 0;
-	tl_sel_clear(&a->sel);
+	if (a->sel.active) {
+		tl_sel_clear(&a->sel);
+		tl_term_mark_all(&a->term);
+	}
 	a->focused = false;
 	draw(a, false);
 }

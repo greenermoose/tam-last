@@ -1,0 +1,43 @@
+W26 FIX COPY SELECTION CLEAR
+
+Date: 2026-12-05
+AI harness: agy 1.5.25
+AI model: gemini-4-neon-medium
+Continues: W25
+
+GUIDANCE
+
+  Fred: "kilo has broken copy on tam-last. Fix this bug for tam-last
+  version 0.3.11 and install it so I can test it. When I select and copy
+  text, it does not reach the clipboard. This is related to a reverse
+  display bug kilo was trying to fix."
+
+  Fred: "commit your work. If there are any other work claims to tam-last,
+  clear them. Everything should get committed. Check to make sure there
+  are no remaining bugs."
+
+DONE
+
+  - Root cause: commit 37daf37 called tl_sel_clear(&a->sel) in on_key()
+    unconditionally, so pressing a modifier key (Ctrl or Shift) before
+    Ctrl+Shift+C or Ctrl+Insert cleared the selection before copy ran.
+  - Guarded the on_key() clear with !tl_key_is_modifier(code) &&
+    a->sel.active, and added tl_term_mark_all() + draw() so clearing on
+    non-modifier input erases the highlight even when the child does not
+    echo (src/main.c).
+  - Guarded on_focus_out() selection clear with a->sel.active and
+    tl_term_mark_all() so the highlight redraws cleanly on focus loss
+    (src/main.c).
+  - Bumped VERSION to 0.3.11 and installed to ~/.local/bin/tam-last.
+  - Verified make test and make sanitize (ASan/UBSan + headless tam-pane):
+    all checks pass with zero warnings.
+  - Confirmed no other active tam-work claims on tam-last.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  0.3.11 is committed on dev and installed in ~/.local/bin/tam-last.
+  Next: continue Phase P4 dogfooding and fix any issues recorded in bugs/.
