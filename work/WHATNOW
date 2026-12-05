@@ -3,17 +3,21 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with 0.3.8 (W24)
+Updated: 2026-12-05, with 0.3.8 (W25)
 
 
 STATE
 
-  0.3.8 on dev: Devanagari fallback font (W24). The tam abugida
-  page drew .notdef tofu for U+0915/U+093F/U+094D because no
-  loaded font covers Devanagari; NotoSansDevanagari-Regular.ttf
-  is now a default fallback (TL_FONT_FALLBACK_MAX 4 -> 5), with
-  a regression check in tests/test_render.c. No HarfBuzz, so
-  Indic shaping stays unshaped: real glyphs, not conjuncts.
+  0.3.8 on dev: Selection highlight persist fix (W25). The selection
+  highlight persisted after `clear` command because tl_sel_clear() was
+  never called; added cleared flag to tl_term tracking CSI 2J/3J and
+  explicit deactivation on clear, keystroke, new selection, focus loss.
+  Devanagari fallback font (W24). The tam abugida page drew .notdef
+  tofu for U+0915/U+093F/U+094D because no loaded font covers
+  Devanagari; NotoSansDevanagari-Regular.ttf is now a default fallback
+  (TL_FONT_FALLBACK_MAX 4 -> 5), with a regression check in
+  tests/test_render.c. No HarfBuzz, so Indic shaping stays unshaped:
+  real glyphs, not conjuncts.
 
   0.3.7 on dev: grapheme clusters per cell (libtam P08). In DEC mode 2027 (on by
   default; CSI ? 2027 h/l, DECRQM; config graphemes = yes/no) a code
@@ -80,8 +84,8 @@ STATE
     fallback title shows "<comm> - tam-last" or "<cwd> - tam-last" when
     no OSC 0/2 title is set.
 
-  make test (test_wire 192, test_vt 448, test_ttf 3036, test_keys 273,
-  test_render 494, test_config 67, test_modes 86, test_ipc 72, version
+  make test (test_wire 192, test_vt 478, test_ttf 3036, test_keys 273,
+  test_render 516, test_config 75, test_modes 86, test_ipc 72, version
   0.3.1, terminfo tam-last & tam-last-direct, headless tam-pane),
   make sanitize (ASan/UBSan + headless), and readelf -d (libc.so.6 and
   libm.so.6 only) all pass with zero warnings.
@@ -99,7 +103,7 @@ WAITING FOR FRED
 
   - Try the 0.3.8 build in daily use (0.3.1 polish plus header
     bar, libtam width table, strict number parsing, grapheme
-    clusters, and the Devanagari fallback).
+    clusters, Devanagari fallback, and selection clear fix).
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
     graphics (P3); whether foot stays available as an optional package
     (P5); server-mode OOM scope and libtam VT consumer (P6).

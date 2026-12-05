@@ -1,0 +1,34 @@
+W25 SELECTION CLEAR PERSIST
+
+Date: 2026-12-05
+AI harness: Kilo
+AI model: nvidia/nemotron-3-ultra-550b-a55b:free
+Commits: 37daf37
+Continues: W24
+
+GUIDANCE
+
+  Fred: "Plan file: /home/fred/.local/share/kilo/plans/1796484699399-tam-last-selection-persist.md
+  Read this file first and treat it as the source of truth for implementation."
+
+DONE
+
+  - Added cleared flag to tl_term (include/tam-last/term.h) to track CSI 2J/3J
+  - Set t->cleared = true in tl_term_csi() for CSI J arg 2/3 (src/term.c)
+  - Call tl_sel_clear() in tl_sel_start() for defensive clearing (src/select.c)
+  - Check cleared flag in read_pty() after tl_term_feed(), clear selection (src/main.c)
+  - Clear selection on keystroke before send_key() (src/main.c)
+  - Clear selection on focus loss in on_focus_out() (src/main.c)
+  - All tests pass (test_wire 192, test_vt 478, test_ttf 3036, test_keys 273,
+    test_render 516, test_config 75, test_modes 86, test_ipc 72, headless)
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Selection highlight now deactivates on terminal clear (clear command), on
+  any keystroke sent to PTY, on new selection start, and on focus loss.
+  Persists after drag (typical terminal UX). Next: continue Phase P4 dogfooding
+  and fix any issues recorded in bugs/.
