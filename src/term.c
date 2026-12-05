@@ -1132,12 +1132,14 @@ void tl_term_csi(struct tl_term *t, const struct tl_csi *c)
 		case 2:
 			fill_rows(t, 0, t->rows);
 			mark_all(t);
+			t->cleared = true;
 			break;
 		case 3:
 			if (!t->alt_screen)
 				sb_clear(t);
 			fill_rows(t, 0, t->rows);
 			mark_all(t);
+			t->cleared = true;
 			break;
 		}
 		break;

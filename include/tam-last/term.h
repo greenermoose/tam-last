@@ -226,6 +226,7 @@ struct tl_term {
 	bool progress_dirty;
 	bool dirty;
 	bool full_dirty;
+	bool cleared;
 	bool *dirty_rows;
 	/* Answers to queries (DSR, DA, OSC 4/10/11/12), for the caller to write to the pty. */
 	unsigned char reply[TL_REPLY_MAX];

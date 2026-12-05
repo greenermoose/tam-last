@@ -77,6 +77,7 @@ static void normalize(struct tl_sel *s, const struct tl_term *t)
 void tl_sel_start(struct tl_sel *s, const struct tl_term *t, int x, int abs_y,
 	enum tl_sel_kind kind)
 {
+	tl_sel_clear(s);
 	s->active = true;
 	s->dragging = true;
 	s->kind = kind;

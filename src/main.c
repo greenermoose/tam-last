@@ -1467,6 +1467,7 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 			}
 		}
 	}
+	tl_sel_clear(&a->sel);
 
 	send_key(a, code, TL_KEY_PRESS);
 	if (!tl_key_is_modifier(code) && a->repeat_rate > 0) {
@@ -1682,6 +1683,7 @@ static void on_focus_out(void *ud)
 	tl_kbd_leave(&a->kbd);
 	tl_compose_reset(&a->compose);
 	a->repeat_code = 0;
+	tl_sel_clear(&a->sel);
 	a->focused = false;
 	draw(a, false);
 }
@@ -1779,6 +1781,10 @@ static bool read_pty(struct tl_session *a)
 		ssize_t n = read(a->pty.master, buf, sizeof(buf));
 		if (n > 0) {
 			tl_term_feed(&a->term, buf, (size_t)n);
+			if (a->term.cleared) {
+				tl_sel_clear(&a->sel);
+				a->term.cleared = false;
+			}
 			continue;
 		}
 		if (n < 0 && errno == EINTR)
