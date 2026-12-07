@@ -97,9 +97,11 @@ USING IT
     tam-last -f FONT.ttf -s 11    another TrueType font, another size
 
   The font is the --font file, else $TAM_LAST_FONT, else the first
-  installed of JetBrains Mono (Nerd Font), DejaVu Sans Mono, Liberation
-  Mono and Noto Sans Mono. Fonts with CFF outlines (.otf) are not read
-  yet.
+  installed of JetBrains Mono, JetBrains Mono Nerd Font, DejaVu Sans
+  Mono, Liberation Mono and Noto Sans Mono. Characters the font lacks
+  come from Symbols Nerd Font Mono (Nerd Font icons), then the Noto,
+  DejaVu and Droid fallbacks that are installed. Fonts with CFF outlines
+  (.otf) are not read yet.
 
 
 WHERE THINGS ARE

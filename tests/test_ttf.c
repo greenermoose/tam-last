@@ -103,7 +103,27 @@ int main(void)
 		CHECK(tl_font_glyph(&font, cp, 1 + (int)(cp % 2)) != NULL);
 	tl_font_close(&font);
 
-	/* The real font, when it is here. */
+	/* Plain JetBrains Mono has no Nerd Font icons; the default fallbacks
+	 * supply them from Symbols Nerd Font Mono, first in the list. */
+	const char *plain = "/usr/share/fonts/TTF/JetBrainsMono-Regular.ttf";
+	const char *symbols =
+		"/usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf";
+	if (access(plain, R_OK) == 0 && access(symbols, R_OK) == 0) {
+		if (getenv("TAM_LAST_FONT") == NULL)
+			CHECK(strcmp(tl_font_find(NULL), plain) == 0);
+		CHECK(tl_font_open(&font, plain, 9, 96, err, sizeof(err)) == 0);
+		CHECK(tl_ttf_glyph(&font.ttf, 0xF015) == 0);
+		tl_font_load_default_fallbacks(&font);
+		CHECK(font.nfallbacks >= 1 &&
+			tl_ttf_glyph(&font.fallbacks[0].ttf, 0xF015) != 0);
+		CHECK(font.cell_w == 7); /* the same cell as the Nerd Font */
+		tl_font_close(&font);
+	} else {
+		printf("test_ttf: %s or %s not installed; skipped\n", plain,
+			symbols);
+	}
+
+	/* The full Nerd Font, on hosts that still have it. */
 	const char *real = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf";
 	if (access(real, R_OK) == 0) {
 		CHECK(tl_font_open(&font, real, 9, 96, err, sizeof(err)) == 0);

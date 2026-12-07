@@ -24,9 +24,11 @@
 
 #define CACHE_MAX 16384
 
+/* Plain JetBrains Mono first; the full Nerd Font remains for hosts that
+ * still have it. */
 static const char *const known_fonts[] = {
-	"/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
 	"/usr/share/fonts/TTF/JetBrainsMono-Regular.ttf",
+	"/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
 	"/usr/share/fonts/TTF/DejaVuSansMono.ttf",
 	"/usr/share/fonts/dejavu/DejaVuSansMono.ttf",
 	"/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
@@ -34,7 +36,10 @@ static const char *const known_fonts[] = {
 	NULL
 };
 
+/* Nerd Font icons first: prompts and file managers draw them, and the
+ * plain JetBrains Mono does not have them. */
 static const char *const known_fallbacks[] = {
+	"/usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSansSymbols-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSans-Regular.ttf",
