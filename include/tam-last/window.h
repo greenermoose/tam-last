@@ -105,6 +105,14 @@ struct tl_window {
 	struct tl_buffer bufs[2];
 	const struct tl_window_events *ev;
 	void *ud;
+	/* Stall evidence: outputs the surface is on (enter minus leave), when
+	 * it last became visible, when the pending frame callback was asked
+	 * for, and since when both buffers have been held by the compositor
+	 * (monotonic ms; 0 when not waiting). */
+	int outputs;
+	double visible_ms;
+	double frame_req_ms;
+	double starved_ms;
 };
 
 struct tl_rect {

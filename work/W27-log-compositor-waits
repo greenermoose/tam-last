@@ -1,0 +1,32 @@
+W27 LOG COMPOSITOR WAITS
+
+Date: 2026-12-06
+AI harness: Claude Code 2.1.337
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Please instrument tam-pane and whatever other programs you
+  think might be able to catch this bug. It has happened twice now."
+  Fred: "Normally the terminal window appears with the shell prompt in
+  it almost instantaneously."
+
+DONE
+
+  - 0.3.12: a window counts wl_surface enter and leave, and logs to
+    stderr when it waited 1 s or more for frame done, or had no free
+    buffer for 1 s or more because the compositor held both. Only time
+    on an output counts, so windows on hidden desktops stay quiet.
+  - Context: tam-pane B13. A new tam-last painted blank for about ten
+    seconds while tam-clam's prompt was ready; draw() waits for frame
+    done and a free buffer, so either would explain it.
+  - make test passed.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - stderr reaches the journal under the tam-pane identifier once the
+    tam-stem launcher change is installed. Read it after a repeat.

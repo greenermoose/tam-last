@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "tam-last/proto.h"
@@ -18,6 +19,30 @@
 static uint32_t min_u32(uint32_t a, uint32_t b)
 {
 	return a < b ? a : b;
+}
+
+/* A visible window that waits this long for the compositor (frame done, or
+ * a buffer back) is logged: the terminal cannot draw meanwhile, so new text
+ * stays off screen (stall evidence, 2026-12-06). Waits while the window is
+ * on no output, as on a hidden desktop, do not count. */
+#define TL_SLOW_COMPOSITOR_MS 1000.0
+
+static double now_ms(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+
+/* How long a wait that began at `since` has lasted while visible, or -1
+ * when the window is not on any output now. */
+static double visible_wait_ms(const struct tl_window *win, double since)
+{
+	if (win->outputs <= 0 || since == 0.0)
+		return -1.0;
+	if (win->visible_ms > since)
+		since = win->visible_ms;
+	return now_ms() - since;
 }
 
 static struct tl_window *surface_window(const struct tl_display *dpy,
@@ -536,6 +561,13 @@ static int dispatch_one(struct tl_display *dpy, struct tl_event *ev)
 		} else if (obj->data != NULL) {
 			struct tl_window *win = obj->data;
 			if (ev->object == win->frame_cb) {
+				double waited = visible_wait_ms(win,
+					win->frame_req_ms);
+				if (waited >= TL_SLOW_COMPOSITOR_MS)
+					fprintf(stderr, "tam-last: waited %.0f ms for "
+						"frame done from the compositor\n",
+						waited);
+				win->frame_req_ms = 0.0;
 				win->frame_cb = 0;
 				if (win->ev->frame != NULL)
 					win->ev->frame(win->ud);
@@ -745,6 +777,17 @@ static int dispatch_one(struct tl_display *dpy, struct tl_event *ev)
 		}
 		break;
 	case TL_IF_SURFACE:
+		if ((ev->opcode == TL_SURFACE_ENTER ||
+		     ev->opcode == TL_SURFACE_LEAVE) && obj->data != NULL) {
+			struct tl_window *win = obj->data;
+			if (ev->opcode == TL_SURFACE_ENTER) {
+				if (win->outputs++ == 0)
+					win->visible_ms = now_ms();
+			} else if (win->outputs > 0) {
+				win->outputs--;
+			}
+			break;
+		}
 		if (ev->opcode == TL_SURFACE_PREFERRED_BUFFER_SCALE &&
 		    obj->data != NULL) {
 			struct tl_window *win = obj->data;
@@ -1031,7 +1074,7 @@ void tl_window_close(struct tl_window *win)
 	memset(win, 0, sizeof(*win));
 }
 
-struct tl_buffer *tl_window_buffer(struct tl_window *win, int width,
+static struct tl_buffer *pick_buffer(struct tl_window *win, int width,
 	int height)
 {
 	struct tl_display *dpy = win->dpy;
@@ -1055,6 +1098,25 @@ struct tl_buffer *tl_window_buffer(struct tl_window *win, int width,
 		}
 	}
 	return NULL;
+}
+
+struct tl_buffer *tl_window_buffer(struct tl_window *win, int width,
+	int height)
+{
+	struct tl_buffer *b = pick_buffer(win, width, height);
+	if (b == NULL) {
+		if (win->starved_ms == 0.0)
+			win->starved_ms = now_ms();
+		return NULL;
+	}
+	if (win->starved_ms != 0.0) {
+		double waited = visible_wait_ms(win, win->starved_ms);
+		if (waited >= TL_SLOW_COMPOSITOR_MS)
+			fprintf(stderr, "tam-last: had no free buffer for %.0f ms "
+				"(the compositor held both)\n", waited);
+		win->starved_ms = 0.0;
+	}
+	return b;
 }
 
 bool tl_window_can_scale(const struct tl_window *win)
@@ -1087,8 +1149,10 @@ void tl_window_present_damage(struct tl_window *win, struct tl_buffer *b,
 			tl_surface_damage_buffer(w, win->surface, rects[i].x,
 				rects[i].y, rects[i].w, rects[i].h);
 	}
-	if (win->frame_cb == 0)
+	if (win->frame_cb == 0) {
 		win->frame_cb = tl_surface_frame(w, win->surface, win);
+		win->frame_req_ms = now_ms();
+	}
 	tl_surface_commit(w, win->surface);
 	b->busy = true;
 }
