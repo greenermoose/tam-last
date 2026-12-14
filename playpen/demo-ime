@@ -24,27 +24,113 @@ printf '    3. Unfocus this window mid-preedit to verify preedit clears.\n'
 printf '    4. Press Ctrl+C or Ctrl+D to exit.\n\n'
 printf '  Input> '
 
-python3 -u -c '
-import os, sys, termios, tty
+luajit -e '
+local ffi = require("ffi")
+ffi.cdef[[
+typedef unsigned char cc_t;
+typedef unsigned int speed_t;
+typedef unsigned int tcflag_t;
+struct termios {
+	tcflag_t c_iflag;
+	tcflag_t c_oflag;
+	tcflag_t c_cflag;
+	tcflag_t c_lflag;
+	cc_t c_line;
+	cc_t c_cc[32];
+	speed_t c_ispeed;
+	speed_t c_ospeed;
+};
+int tcgetattr(int fd, struct termios *termios_p);
+int tcsetattr(int fd, int optional_actions, const struct termios *termios_p);
+void cfmakeraw(struct termios *termios_p);
+long read(int fd, void *buf, size_t count);
+]]
+local C = ffi.C
+local TCSADRAIN = 1
+local fd = 0
 
-fd = sys.stdin.fileno()
-old = termios.tcgetattr(fd)
-try:
-    tty.setraw(fd)
-    while True:
-        data = os.read(fd, 256)
-        if not data:
-            break
-        if b"\x03" in data or b"\x04" in data:
-            sys.stdout.write("\r\nDone.\r\n")
-            sys.stdout.flush()
-            break
-        text = data.decode("utf-8", errors="replace")
-        hexstr = " ".join(f"{b:02x}" for b in data)
-        cps = " ".join(f"U+{ord(ch):04X}" for ch in text)
-        vis = "".join(ch if ord(ch) >= 0x20 and ch != "\x7f" else f"\\x{ord(ch):02x}" for ch in text)
-        sys.stdout.write(f"\r\n  got: {vis}  ({cps})  [{hexstr}]\r\n  Input> ")
-        sys.stdout.flush()
-finally:
-    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+local old = ffi.new("struct termios")
+assert(C.tcgetattr(fd, old) == 0, "tcgetattr failed")
+
+local function decode_utf8(s)
+	local cps, vis = {}, {}
+	local i, n = 1, #s
+	while i <= n do
+		local b1 = s:byte(i)
+		local cp, len
+		if b1 < 0x80 then
+			cp, len = b1, 1
+		elseif b1 >= 0xC2 and b1 <= 0xDF and i + 1 <= n then
+			local b2 = s:byte(i + 1)
+			if b2 >= 0x80 and b2 <= 0xBF then
+				cp, len = (b1 - 0xC0) * 0x40 + (b2 - 0x80), 2
+			end
+		elseif b1 >= 0xE0 and b1 <= 0xEF and i + 2 <= n then
+			local b2, b3 = s:byte(i + 1), s:byte(i + 2)
+			if b2 >= 0x80 and b2 <= 0xBF and b3 >= 0x80 and b3 <= 0xBF then
+				local c = (b1 - 0xE0) * 0x1000 + (b2 - 0x80) * 0x40 + (b3 - 0x80)
+				if c >= 0x800 and not (c >= 0xD800 and c <= 0xDFFF) then
+					cp, len = c, 3
+				end
+			end
+		elseif b1 >= 0xF0 and b1 <= 0xF4 and i + 3 <= n then
+			local b2, b3, b4 = s:byte(i + 1), s:byte(i + 2), s:byte(i + 3)
+			if b2 >= 0x80 and b2 <= 0xBF and b3 >= 0x80 and b3 <= 0xBF and b4 >= 0x80 and b4 <= 0xBF then
+				local c = (b1 - 0xF0) * 0x40000 + (b2 - 0x80) * 0x1000 + (b3 - 0x80) * 0x40 + (b4 - 0x80)
+				if c >= 0x10000 and c <= 0x10FFFF then
+					cp, len = c, 4
+				end
+			end
+		end
+		if not cp then
+			cp, len = 0xFFFD, 1
+		end
+		cps[#cps + 1] = string.format("U+%04X", cp)
+		if cp >= 0x20 and cp ~= 0x7F then
+			vis[#vis + 1] = (cp == 0xFFFD and len == 1) and "\xef\xbf\xbd" or s:sub(i, i + len - 1)
+		else
+			vis[#vis + 1] = string.format("\\x%02x", cp)
+		end
+		i = i + len
+	end
+	return table.concat(vis), table.concat(cps, " ")
+end
+
+local function fmt_hex(s)
+	local t = {}
+	for i = 1, #s do
+		t[i] = string.format("%02x", s:byte(i))
+	end
+	return table.concat(t, " ")
+end
+
+local ok, err = pcall(function()
+	local raw = ffi.new("struct termios")
+	ffi.copy(raw, old, ffi.sizeof(old))
+	C.cfmakeraw(raw)
+	assert(C.tcsetattr(fd, TCSADRAIN, raw) == 0, "tcsetattr raw failed")
+
+	local buf = ffi.new("char[256]")
+	while true do
+		local nr = C.read(fd, buf, 256)
+		if nr <= 0 then
+			break
+		end
+		local data = ffi.string(buf, nr)
+		if data:find("\x03", 1, true) or data:find("\x04", 1, true) then
+			io.write("\r\nDone.\r\n")
+			io.flush()
+			break
+		end
+		local vis, cps = decode_utf8(data)
+		io.write(string.format("\r\n  got: %s  (%s)  [%s]\r\n  Input> ", vis, cps, fmt_hex(data)))
+		io.flush()
+	end
+end)
+
+C.tcsetattr(fd, TCSADRAIN, old)
+if not ok then
+	io.stderr:write(tostring(err) .. "\n")
+	os.exit(1)
+end
 '

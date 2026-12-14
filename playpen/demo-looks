@@ -13,51 +13,69 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-python3 - <<'PY'
-import math, sys
+luajit - <<'LUA'
+local bit = require("bit")
+local out = io.write
+local fmt = string.format
 
-out = sys.stdout.write
-out("\033[2J\033[H")
-out("\033[1;36m=== tam-last 0.0.5: Looks (faces, box drawing, blocks, Braille, fallback) ===\033[0m\n\n")
+local function braille(mask)
+	return string.char(0xE2, 0xA0 + math.floor(mask / 64), 0x80 + (mask % 64))
+end
 
-out("\033[1m1. Typography & Attributes\033[0m\n")
+out("\x1b[2J\x1b[H")
+out("\x1b[1;36m=== tam-last 0.0.5: Looks (faces, box drawing, blocks, Braille, fallback) ===\x1b[0m\n\n")
+
+out("\x1b[1m1. Typography & Attributes\x1b[0m\n")
 out("   Regular:      The quick brown fox jumps over the lazy dog 0123456789\n")
-out("   Bold:         \033[1mThe quick brown fox jumps over the lazy dog 0123456789\033[0m\n")
-out("   Italic:       \033[3mThe quick brown fox jumps over the lazy dog 0123456789\033[0m\n")
-out("   Bold+Italic:  \033[1;3mThe quick brown fox jumps over the lazy dog 0123456789\033[0m\n")
-out("   Effects:      \033[2mdim\033[0m  \033[4munderline\033[0m  \033[9mstrikethrough\033[0m  \033[7minverse\033[0m  \033[1;4;33mbold+under+yellow\033[0m\n\n")
+out("   Bold:         \x1b[1mThe quick brown fox jumps over the lazy dog 0123456789\x1b[0m\n")
+out("   Italic:       \x1b[3mThe quick brown fox jumps over the lazy dog 0123456789\x1b[0m\n")
+out("   Bold+Italic:  \x1b[1;3mThe quick brown fox jumps over the lazy dog 0123456789\x1b[0m\n")
+out("   Effects:      \x1b[2mdim\x1b[0m  \x1b[4munderline\x1b[0m  \x1b[9mstrikethrough\x1b[0m  \x1b[7minverse\x1b[0m  \x1b[1;4;33mbold+under+yellow\x1b[0m\n\n")
 
-out("\033[1m2. Procedural Box Drawing (U+2500..U+257F)\033[0m\n")
+out("\x1b[1m2. Procedural Box Drawing (U+2500..U+257F)\x1b[0m\n")
 out("   ┌───┬───┐  ┏━━━┳━━━┓  ╔═══╦═══╗  ╭───────╮  ╒═══╤═══╕  ┌┄┄┄┄┄┐\n")
 out("   │ A │ B │  ┃ C ┃ D ┃  ║ E ║ F ║  │ ╱╲╱╲╱ │  │ G │ H │  ┆ 2-3 ┆\n")
 out("   ├───┼───┤  ┣━━━╋━━━┫  ╠═══╬═══╣  │ ╲╳╳╳╲ │  ╞═══╪═══╡  ┆ 4-d ┆\n")
 out("   │ 1 │ 2 │  ┃ 3 ┃ 4 ┃  ║ 5 ║ 6 ║  │ ╱╲╱╲╱ │  │ I │ J │  └┈┈┈┈┈┘\n")
 out("   └───┴───┘  ┗━━━┻━━━┛  ╚═══╩═══╝  ╰───────╯  ╘═══╧═══╛   ╶─╸ ╵│╻\n\n")
 
-out("\033[1m3. Procedural Block Elements (U+2580..U+259F)\033[0m\n")
-out("   Lower eighths: \033[32m▁▂▃▄▅▆▇█\033[0m   Left eighths: \033[34m█▉▊▋▌▍▎▏\033[0m   Halves: \033[35m▀▄▌▐█\033[0m\n")
-out("   Shades:        \033[36m░░▒▒▓▓██▓▓▒▒░░\033[0m   Quadrants: \033[33m▖▗▘▙▚▛▜▝▞▟\033[0m\n\n")
+out("\x1b[1m3. Procedural Block Elements (U+2580..U+259F)\x1b[0m\n")
+out("   Lower eighths: \x1b[32m▁▂▃▄▅▆▇█\x1b[0m   Left eighths: \x1b[34m█▉▊▋▌▍▎▏\x1b[0m   Halves: \x1b[35m▀▄▌▐█\x1b[0m\n")
+out("   Shades:        \x1b[36m░░▒▒▓▓██▓▓▒▒░░\x1b[0m   Quadrants: \x1b[33m▖▗▘▙▚▛▜▝▞▟\x1b[0m\n\n")
 
-out("\033[1m4. Procedural Braille Sine Wave (U+2800..U+28FF)\033[0m\n")
-cols, rows = 60, 4
-bits = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]]
-grid = [[0] * cols for _ in range(rows)]
-w_dots, h_dots = cols * 2, rows * 4
-for x in range(w_dots):
-    y = int(round((math.sin(x * 2 * math.pi / 36.0) * 0.45 + 0.5) * (h_dots - 1)))
-    grid[y // 4][x // 2] |= bits[y % 4][x % 2]
-out("   ┌" + "─" * cols + "┐\n")
-for r in range(rows):
-    line = "".join(chr(0x2800 + m) for m in grid[r])
-    out(f"   │\033[38;5;81m{line}\033[0m│\n")
-out("   └" + "─" * cols + "┘\n\n")
+out("\x1b[1m4. Procedural Braille Sine Wave (U+2800..U+28FF)\x1b[0m\n")
+local cols, rows = 60, 4
+local bits = { { 0x01, 0x08 }, { 0x02, 0x10 }, { 0x04, 0x20 }, { 0x40, 0x80 } }
+local grid = {}
+for r = 1, rows do
+	grid[r] = {}
+	for c = 1, cols do
+		grid[r][c] = 0
+	end
+end
+local w_dots, h_dots = cols * 2, rows * 4
+for x = 0, w_dots - 1 do
+	local y = math.floor((math.sin(x * 2 * math.pi / 36.0) * 0.45 + 0.5) * (h_dots - 1) + 0.5)
+	local rr = math.floor(y / 4) + 1
+	local cc = math.floor(x / 2) + 1
+	grid[rr][cc] = bit.bor(grid[rr][cc], bits[(y % 4) + 1][(x % 2) + 1])
+end
+out("   ┌" .. string.rep("─", cols) .. "┐\n")
+for r = 1, rows do
+	local cells = {}
+	for c = 1, cols do
+		cells[c] = braille(grid[r][c])
+	end
+	out(fmt("   │\x1b[38;5;81m%s\x1b[0m│\n", table.concat(cells)))
+end
+out("   └" .. string.rep("─", cols) .. "┘\n\n")
 
-out("\033[1m5. Unicode & Fallback Symbols\033[0m\n")
+out("\x1b[1m5. Unicode & Fallback Symbols\x1b[0m\n")
 out("   Latin/Greek: café naïve résumé λ π Ω Σ ≠ ≤ ≥ → ← ↑ ↓ ↔\n")
 out("   Symbols:     ★ ☆ ♠ ♣ ♥ ♦ ☀ ☁ ☂ ☃ ✓ ✗ ⚠ ⚙ ✦ ✧ ❖\n")
 out("   Nerd/Mono:   il1| O0 {}[]() <>=! -> ~`'\" @#$%^&*\n")
-sys.stdout.flush()
-PY
+io.flush()
+LUA
 
 printf '\nPress Enter to return...'
 IFS= read -r _ || true

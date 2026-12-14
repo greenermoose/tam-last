@@ -13,84 +13,131 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-exec python3 -c '
-import os, re, sys, termios, tty
+exec luajit -e '
+local ffi = require("ffi")
+local bit = require("bit")
+ffi.cdef[[
+typedef unsigned char cc_t;
+typedef unsigned int speed_t;
+typedef unsigned int tcflag_t;
+struct termios {
+	tcflag_t c_iflag;
+	tcflag_t c_oflag;
+	tcflag_t c_cflag;
+	tcflag_t c_lflag;
+	cc_t c_line;
+	cc_t c_cc[32];
+	speed_t c_ispeed;
+	speed_t c_ospeed;
+};
+int tcgetattr(int fd, struct termios *termios_p);
+int tcsetattr(int fd, int optional_actions, const struct termios *termios_p);
+void cfmakeraw(struct termios *termios_p);
+long read(int fd, void *buf, size_t count);
+]]
+local C = ffi.C
+local TCSADRAIN = 1
+local fd = 0
 
-COLORS = [
-    ("red", 196), ("orange", 208), ("yellow", 220),
-    ("green", 82), ("cyan", 51), ("blue", 39), ("magenta", 201), ("white", 15),
-]
-SGR_RE = re.compile(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])")
+local COLORS = {
+	{ "red", 196 }, { "orange", 208 }, { "yellow", 220 },
+	{ "green", 82 }, { "cyan", 51 }, { "blue", 39 }, { "magenta", 201 }, { "white", 15 },
+}
 
-fd = sys.stdin.fileno()
-old = termios.tcgetattr(fd)
-color_idx = 4
-painting = 0  # 0=none, 1=paint, 2=erase
+local old = ffi.new("struct termios")
+assert(C.tcgetattr(fd, old) == 0, "tcgetattr failed")
 
-def draw_header(last_ev="ready"):
-    name, code = COLORS[color_idx]
-    sys.stdout.write(
-        f"\033[1;1H\033[2K\033[1;36mtam-last mouse canvas\033[0m  "
-        f"brush: \033[48;5;{code}m  \033[0m {name:<7s}  "
-        f"| L-drag: paint  R-drag: erase  Wheel: color  Shift: select  c: clear  q: quit"
-        f"\033[2;1H\033[2K\033[2mlast event: {last_ev}\033[0m"
-    )
-    sys.stdout.flush()
+local color_idx = 5
+local painting = 0 -- 0=none, 1=paint, 2=erase
 
-try:
-    tty.setraw(fd)
-    # Alt screen + hide cursor + DECSET 1000/1002/1006
-    sys.stdout.write("\033[?1049h\033[?25l\033[2J\033[?1000h\033[?1002h\033[?1006h")
-    draw_header()
-    buf = ""
-    while True:
-        chunk = os.read(fd, 256).decode("latin1", errors="ignore")
-        if not chunk:
-            break
-        buf += chunk
-        while buf:
-            if buf[0] == "\x1b":
-                m = SGR_RE.match(buf)
-                if m:
-                    cb, cx, cy, kind = int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4)
-                    buf = buf[m.end():]
-                    btn = cb & 3
-                    motion = (cb & 32) != 0
-                    wheel = (cb & 64) != 0
-                    if wheel:
-                        color_idx = (color_idx + (-1 if btn == 0 else 1)) % len(COLORS)
-                        direction = "up" if btn == 0 else "down"
-                        draw_header(f"wheel {direction} at ({cx},{cy})")
-                    elif kind == "m":
-                        painting = 0
-                        draw_header(f"release btn={btn} at ({cx},{cy})")
-                    else:
-                        if not motion:
-                            painting = 1 if btn == 0 else (2 if btn == 2 else 0)
-                        if cy >= 3 and painting != 0:
-                            if painting == 1:
-                                code = COLORS[color_idx][1]
-                                sys.stdout.write(f"\033[{cy};{cx}H\033[48;5;{code}m \033[0m")
-                            else:
-                                sys.stdout.write(f"\033[{cy};{cx}H ")
-                        action = "drag" if motion else "press"
-                        draw_header(f"{action} btn={btn} at ({cx},{cy})")
-                    continue
-                if len(buf) < 20 and (len(buf) == 1 or buf.startswith("\x1b[")):
-                    break  # wait for rest of sequence
-                buf = buf[1:]
-                continue
-            ch = buf[0]
-            buf = buf[1:]
-            if ch in ("q", "Q", "\x03"):
-                raise SystemExit(0)
-            if ch in ("c", "C"):
-                sys.stdout.write("\033[2J")
-                draw_header("cleared")
-except SystemExit:
-    pass
-finally:
-    sys.stdout.write("\033[?1006l\033[?1002l\033[?1000l\033[?25h\033[?1049l")
-    sys.stdout.flush()
-    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+local function draw_header(last_ev)
+	last_ev = last_ev or "ready"
+	local entry = COLORS[color_idx]
+	local name, code = entry[1], entry[2]
+	io.write(string.format(
+		"\x1b[1;1H\x1b[2K\x1b[1;36mtam-last mouse canvas\x1b[0m  "
+		.. "brush: \x1b[48;5;%dm  \x1b[0m %-7s  "
+		.. "| L-drag: paint  R-drag: erase  Wheel: color  Shift: select  c: clear  q: quit"
+		.. "\x1b[2;1H\x1b[2K\x1b[2mlast event: %s\x1b[0m",
+		code, name, last_ev
+	))
+	io.flush()
+end
+
+local ok, err = pcall(function()
+	local raw = ffi.new("struct termios")
+	ffi.copy(raw, old, ffi.sizeof(old))
+	C.cfmakeraw(raw)
+	assert(C.tcsetattr(fd, TCSADRAIN, raw) == 0, "tcsetattr raw failed")
+
+	-- Alt screen + hide cursor + DECSET 1000/1002/1006
+	io.write("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[?1000h\x1b[?1002h\x1b[?1006h")
+	draw_header()
+	local rbuf = ffi.new("char[256]")
+	local buf = ""
+	local running = true
+	while running do
+		local nr = C.read(fd, rbuf, 256)
+		if nr <= 0 then
+			break
+		end
+		buf = buf .. ffi.string(rbuf, nr)
+		while #buf > 0 and running do
+			if buf:byte(1) == 0x1b then
+				local cb_s, cx_s, cy_s, kind, next_pos = buf:match("^\x1b%[<(%d+);(%d+);(%d+)([Mm])()")
+				if cb_s then
+					local cb, cx, cy = tonumber(cb_s), tonumber(cx_s), tonumber(cy_s)
+					buf = buf:sub(next_pos)
+					local btn = bit.band(cb, 3)
+					local motion = bit.band(cb, 32) ~= 0
+					local wheel = bit.band(cb, 64) ~= 0
+					if wheel then
+						local delta = (btn == 0) and -1 or 1
+						color_idx = ((color_idx - 1 + delta) % #COLORS) + 1
+						local direction = (btn == 0) and "up" or "down"
+						draw_header(string.format("wheel %s at (%d,%d)", direction, cx, cy))
+					elseif kind == "m" then
+						painting = 0
+						draw_header(string.format("release btn=%d at (%d,%d)", btn, cx, cy))
+					else
+						if not motion then
+							painting = (btn == 0) and 1 or ((btn == 2) and 2 or 0)
+						end
+						if cy >= 3 and painting ~= 0 then
+							if painting == 1 then
+								local code = COLORS[color_idx][2]
+								io.write(string.format("\x1b[%d;%dH\x1b[48;5;%dm \x1b[0m", cy, cx, code))
+							else
+								io.write(string.format("\x1b[%d;%dH ", cy, cx))
+							end
+						end
+						local action = motion and "drag" or "press"
+						draw_header(string.format("%s btn=%d at (%d,%d)", action, btn, cx, cy))
+					end
+				elseif #buf < 20 and (#buf == 1 or buf:sub(1, 2) == "\x1b[") then
+					break -- wait for rest of sequence
+				else
+					buf = buf:sub(2)
+				end
+			else
+				local ch = buf:sub(1, 1)
+				buf = buf:sub(2)
+				if ch == "q" or ch == "Q" or ch == "\x03" then
+					running = false
+				elseif ch == "c" or ch == "C" then
+					io.write("\x1b[2J")
+					draw_header("cleared")
+				end
+			end
+		end
+	end
+end)
+
+io.write("\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l")
+io.flush()
+C.tcsetattr(fd, TCSADRAIN, old)
+if not ok then
+	io.stderr:write(tostring(err) .. "\n")
+	os.exit(1)
+end
 '

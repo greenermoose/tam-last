@@ -8,54 +8,64 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-python3 - <<'PY'
-import sys
+luajit - <<'LUA'
+local out = io.write
+local fmt = string.format
 
-out = sys.stdout.write
-out("\033[2J\033[H")
-out("\033[1;36m=== tam-last: 16, 256, and 24-bit Truecolor ===\033[0m\n\n")
+out("\x1b[2J\x1b[H")
+out("\x1b[1;36m=== tam-last: 16, 256, and 24-bit Truecolor ===\x1b[0m\n\n")
 
-out("\033[1m1. 16-Color Palette (regular 0..7, bright 8..15)\033[0m\n   ")
-for i in range(8):
-    out(f"\033[48;5;{i}m  {i:2d}  \033[0m")
+out("\x1b[1m1. 16-Color Palette (regular 0..7, bright 8..15)\x1b[0m\n   ")
+for i = 0, 7 do
+	out(fmt("\x1b[48;5;%dm  %2d  \x1b[0m", i, i))
+end
 out("\n   ")
-for i in range(8, 16):
-    out(f"\033[48;5;{i}m\033[30m  {i:2d}  \033[0m")
+for i = 8, 15 do
+	out(fmt("\x1b[48;5;%dm\x1b[30m  %2d  \x1b[0m", i, i))
+end
 out("\n\n")
 
-out("\033[1m2. 256-Color 6x6x6 Cube (16..231)\033[0m\n")
-for g in range(6):
-    out("   ")
-    for r in range(6):
-        for b in range(6):
-            idx = 16 + 36 * r + 6 * g + b
-            out(f"\033[48;5;{idx}m \033[0m")
-        out(" ")
-    out("\n")
+out("\x1b[1m2. 256-Color 6x6x6 Cube (16..231)\x1b[0m\n")
+for g = 0, 5 do
+	out("   ")
+	for r = 0, 5 do
+		for b = 0, 5 do
+			local idx = 16 + 36 * r + 6 * g + b
+			out(fmt("\x1b[48;5;%dm \x1b[0m", idx))
+		end
+		out(" ")
+	end
+	out("\n")
+end
 
-out("\n\033[1m3. Grayscale Ramp (232..255)\033[0m\n   ")
-for i in range(232, 256):
-    out(f"\033[48;5;{i}m  \033[0m")
+out("\n\x1b[1m3. Grayscale Ramp (232..255)\x1b[0m\n   ")
+for i = 232, 255 do
+	out(fmt("\x1b[48;5;%dm  \x1b[0m", i))
+end
 out("\n\n")
 
-out("\033[1m4. 24-Bit Direct RGB Gradients\033[0m\n")
-for label, fn in [
-    ("R ", lambda t: (int(255 * t), 40, 60)),
-    ("G ", lambda t: (40, int(255 * t), 80)),
-    ("B ", lambda t: (50, 80, int(255 * t))),
-    ("🌈", lambda t: (
-        int(127.5 * (1 + __import__("math").sin(t * 6.283))),
-        int(127.5 * (1 + __import__("math").sin(t * 6.283 + 2.094))),
-        int(127.5 * (1 + __import__("math").sin(t * 6.283 + 4.188))),
-    )),
-]:
-    out(f"   {label} ")
-    for x in range(64):
-        r, g, b = fn(x / 63.0)
-        out(f"\033[48;2;{r};{g};{b}m \033[0m")
-    out("\033[0m\n")
-sys.stdout.flush()
-PY
+out("\x1b[1m4. 24-Bit Direct RGB Gradients\x1b[0m\n")
+local gradients = {
+	{ "R ", function(t) return math.floor(255 * t), 40, 60 end },
+	{ "G ", function(t) return 40, math.floor(255 * t), 80 end },
+	{ "B ", function(t) return 50, 80, math.floor(255 * t) end },
+	{ "🌈", function(t)
+		return math.floor(127.5 * (1 + math.sin(t * 6.283))),
+			math.floor(127.5 * (1 + math.sin(t * 6.283 + 2.094))),
+			math.floor(127.5 * (1 + math.sin(t * 6.283 + 4.188)))
+	end },
+}
+for _, item in ipairs(gradients) do
+	local label, fn = item[1], item[2]
+	out(fmt("   %s ", label))
+	for x = 0, 63 do
+		local r, g, b = fn(x / 63.0)
+		out(fmt("\x1b[48;2;%d;%d;%dm \x1b[0m", r, g, b))
+	end
+	out("\x1b[0m\n")
+end
+io.flush()
+LUA
 
 printf '\nPress Enter to return...'
 IFS= read -r _ || true

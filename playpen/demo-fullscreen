@@ -9,56 +9,101 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-exec python3 -c '
-import os, sys, termios, tty
+exec luajit -e '
+local ffi = require("ffi")
+ffi.cdef[[
+typedef unsigned char cc_t;
+typedef unsigned int speed_t;
+typedef unsigned int tcflag_t;
+struct termios {
+	tcflag_t c_iflag;
+	tcflag_t c_oflag;
+	tcflag_t c_cflag;
+	tcflag_t c_lflag;
+	cc_t c_line;
+	cc_t c_cc[32];
+	speed_t c_ispeed;
+	speed_t c_ospeed;
+};
+int tcgetattr(int fd, struct termios *termios_p);
+int tcsetattr(int fd, int optional_actions, const struct termios *termios_p);
+void cfmakeraw(struct termios *termios_p);
+long read(int fd, void *buf, size_t count);
+]]
+local C = ffi.C
+local TCSADRAIN = 1
+local fd = 0
 
-fd = sys.stdin.fileno()
-old = termios.tcgetattr(fd)
-out = sys.stdout.write
+local old = ffi.new("struct termios")
+assert(C.tcgetattr(fd, old) == 0, "tcgetattr failed")
 
-def draw_frame(style_name, style_code):
-    out("\033[?1049h\033[2J\033[H")
-    out("\033[1;36m=== tam-last 0.0.3: Full-Screen, Scroll Region, Cursor Styles & DEC Gfx ===\033[0m\r\n")
-    out("  Keys: [1] Block cursor   [2] Underline cursor   [3] Bar cursor   [s] Scroll region   [q] Quit\r\n")
-    out("  DEC Special Graphics (ESC ( 0): \033(0lqqqqwqqqqk  x a ` f g ~ x  mqqqqvqqqqj\033(B\r\n")
-    out("  Combining marks: e\u0301  a\u0308  n\u0303  o\u0302\u0323  Z\u030a\r\n")
-    out("  \033[33m──── Scroll region (rows 7..14) stays bounded; header & footer stay fixed ────\033[0m\r\n")
-    out("\033[16;1H\033[33m  ──── Footer (row 16): current cursor style = "
-        f"\033[1m{style_name}\033[0;33m ────\033[0m")
-    out("\033[7;14r")  # DECSTBM rows 7..14
-    out("\033[7;1H")
-    for i in range(1, 9):
-        out(f"   scroll-region line {i}\r\n" if i < 8 else f"   scroll-region line {i}")
-    out(f"\033[{style_code} q")
-    sys.stdout.flush()
+local out = io.write
+local fmt = string.format
 
-try:
-    tty.setraw(fd)
-    style_name, style_code = "block", 2
-    draw_frame(style_name, style_code)
-    n = 9
-    while True:
-        ch = os.read(fd, 1).decode("latin1", errors="ignore")
-        if ch in ("q", "Q", "\x03"):
-            break
-        elif ch == "1":
-            style_name, style_code = "block", 2
-            out(f"\033[16;48H\033[1;33m{style_name:<10s}\033[0m\033[14;26H\033[{style_code} q")
-            sys.stdout.flush()
-        elif ch == "2":
-            style_name, style_code = "underline", 4
-            out(f"\033[16;48H\033[1;33m{style_name:<10s}\033[0m\033[14;26H\033[{style_code} q")
-            sys.stdout.flush()
-        elif ch == "3":
-            style_name, style_code = "bar", 6
-            out(f"\033[16;48H\033[1;33m{style_name:<10s}\033[0m\033[14;26H\033[{style_code} q")
-            sys.stdout.flush()
-        elif ch in ("s", "S", "\r", " "):
-            out(f"\033[14;1H\r\n   scroll-region line {n} (header/footer untouched!)")
-            n += 1
-            sys.stdout.flush()
-finally:
-    out("\033[r\033[0 q\033[?1049l")
-    sys.stdout.flush()
-    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+local function draw_frame(style_name, style_code)
+	out("\x1b[?1049h\x1b[2J\x1b[H")
+	out("\x1b[1;36m=== tam-last 0.0.3: Full-Screen, Scroll Region, Cursor Styles & DEC Gfx ===\x1b[0m\r\n")
+	out("  Keys: [1] Block cursor   [2] Underline cursor   [3] Bar cursor   [s] Scroll region   [q] Quit\r\n")
+	out("  DEC Special Graphics (ESC ( 0): \x1b(0lqqqqwqqqqk  x a ` f g ~ x  mqqqqvqqqqj\x1b(B\r\n")
+	out("  Combining marks: e\xcc\x81  a\xcc\x88  n\xcc\x83  o\xcc\x82\xcc\xa3  Z\xcc\x8a\r\n")
+	out("  \x1b[33m──── Scroll region (rows 7..14) stays bounded; header & footer stay fixed ────\x1b[0m\r\n")
+	out(fmt("\x1b[16;1H\x1b[33m  ──── Footer (row 16): current cursor style = \x1b[1m%s\x1b[0;33m ────\x1b[0m", style_name))
+	out("\x1b[7;14r") -- DECSTBM rows 7..14
+	out("\x1b[7;1H")
+	for i = 1, 8 do
+		if i < 8 then
+			out(fmt("   scroll-region line %d\r\n", i))
+		else
+			out(fmt("   scroll-region line %d", i))
+		end
+	end
+	out(fmt("\x1b[%d q", style_code))
+	io.flush()
+end
+
+local ok, err = pcall(function()
+	local raw = ffi.new("struct termios")
+	ffi.copy(raw, old, ffi.sizeof(old))
+	C.cfmakeraw(raw)
+	assert(C.tcsetattr(fd, TCSADRAIN, raw) == 0, "tcsetattr raw failed")
+
+	local style_name, style_code = "block", 2
+	draw_frame(style_name, style_code)
+	local n = 9
+	local buf = ffi.new("unsigned char[1]")
+	while true do
+		local nr = C.read(fd, buf, 1)
+		if nr <= 0 then
+			break
+		end
+		local ch = string.char(buf[0])
+		if ch == "q" or ch == "Q" or ch == "\x03" then
+			break
+		elseif ch == "1" then
+			style_name, style_code = "block", 2
+			out(fmt("\x1b[16;48H\x1b[1;33m%-10s\x1b[0m\x1b[14;26H\x1b[%d q", style_name, style_code))
+			io.flush()
+		elseif ch == "2" then
+			style_name, style_code = "underline", 4
+			out(fmt("\x1b[16;48H\x1b[1;33m%-10s\x1b[0m\x1b[14;26H\x1b[%d q", style_name, style_code))
+			io.flush()
+		elseif ch == "3" then
+			style_name, style_code = "bar", 6
+			out(fmt("\x1b[16;48H\x1b[1;33m%-10s\x1b[0m\x1b[14;26H\x1b[%d q", style_name, style_code))
+			io.flush()
+		elseif ch == "s" or ch == "S" or ch == "\r" or ch == " " then
+			out(fmt("\x1b[14;1H\r\n   scroll-region line %d (header/footer untouched!)", n))
+			n = n + 1
+			io.flush()
+		end
+	end
+end)
+
+out("\x1b[r\x1b[0 q\x1b[?1049l")
+io.flush()
+C.tcsetattr(fd, TCSADRAIN, old)
+if not ok then
+	io.stderr:write(tostring(err) .. "\n")
+	os.exit(1)
+end
 '
