@@ -105,8 +105,8 @@ NEXT
 
   1. Phase P4, 0.3.x: continue daily dogfooding (underway since Tamlinux
      0.7.0 on 2026-11-26) and fix any issues recorded in bugs/.
-  2. Phase P5, 1.0.0: replace foot as Tamlinux's terminal (only on Fred's
-     Test, Run, and Release words; see plans/P5-tamlinux-terminal.md).
+  2. Phase P5, 1.0.0: foot left Tamlinux in 0.7. Finish the acceptance
+     review in plans/P5-tamlinux-terminal.md; Fred decides on 1.0.0.
 
 
 WAITING FOR FRED
@@ -115,8 +115,7 @@ WAITING FOR FRED
     bar, libtam width table, strict number parsing, grapheme
     clusters, Devanagari fallback, and selection clear/copy fixes).
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
-    graphics (P3); whether foot stays available as an optional package
-    (P5); server-mode OOM scope and libtam VT consumer (P6).
+    graphics (P3); when to call it 1.0.0 (P5); server-mode OOM scope and libtam VT consumer (P6).
     (Layouts stay in tam-last for now and will lift into libtam when
     tam-pane reaches P6.)
 

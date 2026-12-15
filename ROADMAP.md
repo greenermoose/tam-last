@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.9` (branch `dev`)
+- **Current version:** `0.3.13` (branch `dev`)
 - **Progress:** 3 of 6 phases done (P1–P3 done; P4 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -15,8 +15,8 @@ only libc and `libtam`.
 | **P1** | 0.0.x | Foundation: Wayland client, TrueType rasterizer, VT emulation, scrollback, looks | [P1-foundation.md](plans/P1-foundation.md) | Done (2026-11-22) |
 | **P2** | 0.1.x | Key path: kitty keyboard protocol, `--keys` trace, compiled layouts, IME | [P2-key-path.md](plans/P2-key-path.md) | Done |
 | **P3** | 0.2.x | Daily parity with foot: OSCs, sync output, search, server mode, `libtam` adoption | [P3-daily-parity.md](plans/P3-daily-parity.md) | Done (2026-11-26) |
-| **P4** | 0.3.x | Dogfooding in place of foot with daily-use polish and fixes | [P4-dogfood.md](plans/P4-dogfood.md) | In progress |
-| **P5** | 1.0.0 | Replace foot as Tamlinux's terminal (only on Fred's word) | [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md) | Planned |
+| **P4** | 0.3.x | Daily use in place of foot with daily-use polish and fixes | [P4-dogfood.md](plans/P4-dogfood.md) | In progress |
+| **P5** | 1.0.0 | Replace foot as Tamlinux's terminal (only on Fred's word) | [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md) | Foot is replaced; 1.0.0 waits for Fred |
 | **P6** | 1.1.x | Post-1.0 isolation and embedding: server-mode OOM scopes, headless VT boundary | [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md) | Planned |
 
 ## Decided
@@ -83,14 +83,18 @@ Recorded on 2026-11-28:
 | **0.3.6** | Parse `size`, `pad`, `colorN` and `--size` with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
 | **0.3.7** | Grapheme clusters per cell (libtam P08): flags, ZWJ emoji, keycaps and combining marks share one cell sized by `tam_uni_cluster_width`; DEC mode 2027 (`CSI ? 2027 h/l`, DECRQM), on by default, `graphemes = yes`/`no` config | Done (2026-11-30) |
 | **0.3.8** | Devanagari fallback font (`NotoSansDevanagari-Regular.ttf`) so Indic scripts never render as `.notdef` tofu; `TL_FONT_FALLBACK_MAX` 4 → 5 | Done (2026-11-30) |
-| **0.3.9** | Plain `PgUp`/`PgDn` scrolls scrollback on the main screen (e.g. at the `tam-clam` prompt); alternate-screen and mouse-reporting apps still receive the key | In progress |
+| **0.3.9** | Plain `PgUp`/`PgDn` scrolls scrollback on the main screen (e.g. at the `tam-clam` prompt); alternate-screen and mouse-reporting apps still receive the key | Done (2026-12-02) |
+| **0.3.10** | Drop the selection highlight when the terminal is cleared | Done (2026-12-05) |
+| **0.3.11** | Keep the selection when only a modifier key is pressed, so copy works | Done (2026-12-05) |
+| **0.3.12** | Log long waits for frame callbacks and free buffers | Done (2026-12-06) |
+| **0.3.13** | Prefer plain JetBrains Mono with a Nerd Font symbols fallback | Done (2026-12-07) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase P5: The Tamlinux terminal (1.0.0) — [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **1.0.0** | `tam-last` replaces `foot` as Tamlinux's terminal (only on Fred's word) | Planned |
+| **1.0.0** | `tam-last` replaces `foot` as Tamlinux's terminal (only on Fred's word) | Replaced in Tamlinux 0.7 (Foot removed, released as 0.7.27); the 1.0.0 number waits for Fred |
 
 ### Phase P6: Post-1.0 isolation and embedding (1.1.x) — [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md)
 

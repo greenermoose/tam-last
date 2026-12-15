@@ -1,5 +1,7 @@
 # Fix: selection highlight persists after clear
 
+**Status:** Done in 0.3.10 and 0.3.11 (W25).
+
 ## Root cause
 
 `struct tl_sel` has an `active` flag that controls whether `tl_sel_contains` reports cells as selected (render.c:145-146 swaps fg/bg when selected). `tl_sel_end` only clears `dragging`, leaving `active == true`, so the selection range keeps highlighting forever. `tl_sel_clear` exists but is never called anywhere in the codebase, so nothing ever deactivates a selection. Even terminal clears (CSI 2J/3J, `clear`) leave the stale range active.

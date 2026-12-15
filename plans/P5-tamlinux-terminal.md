@@ -1,6 +1,9 @@
 # P5: The Tamlinux terminal (1.0.0)
 
-**Status:** not started (P4 dogfooding underway since Tamlinux 0.7.0 on 2026-11-26; `foot` remains installed as fallback).
+**Status:** the replacement happened in Tamlinux 0.7. tam-last is the default
+terminal and Foot is out of the package set, released as 0.7.27 on
+2026-12-13. What remains is the acceptance review below and Fred's word on
+calling it 1.0.0.
 
 ## Goal
 
@@ -18,4 +21,4 @@ tam-last replaces foot as Tamlinux's terminal.
 
 ## Open points
 
-- Whether foot stays available as an optional package.
+- When to call it 1.0.0.

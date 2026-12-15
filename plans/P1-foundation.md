@@ -1,8 +1,6 @@
 # P1: Foundation (0.0.x)
 
-**Status:** in progress. 0.0.1, the skeleton, built on 2026-11-17; Fred
-found its text blurry at scale 1.25 (B1). 0.0.2 fixes that; Fred
-verified it on 2026-11-17. Next: 0.0.3, full-screen programs.
+**Status:** done (2026-11-22).
 
 ## Goal
 

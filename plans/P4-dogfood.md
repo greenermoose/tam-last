@@ -1,10 +1,11 @@
 # P4: Dogfood (0.3.x)
 
-**Status:** in progress (0.3.0 done since Tamlinux 0.7.0 on 2026-11-26; 0.3.1 implemented 2026-11-28).
+**Status:** in progress (0.3.13, 2026-12-07). Fred has used tam-last daily since
+Tamlinux 0.7.0. Foot left Tamlinux during 0.7.
 
 ## Goal
 
-Fred uses tam-last as his terminal every day, with foot one key away.
+Fred uses tam-last as his terminal every day.
 
 ## Versions
 
