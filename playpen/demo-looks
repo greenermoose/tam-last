@@ -13,7 +13,7 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-luajit - <<'LUA'
+"${LUA:-lua}" - <<'LUA'
 local bit = require("bit")
 local out = io.write
 local fmt = string.format

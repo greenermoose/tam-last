@@ -19,7 +19,7 @@ if ! [ -t 0 ]; then
 	exit 1
 fi
 
-LAYOUT="$LAYOUT" exec luajit -e '
+LAYOUT="$LAYOUT" exec "${LUA:-lua}" -e '
 local ffi = require("ffi")
 ffi.cdef[[
 typedef unsigned char cc_t;

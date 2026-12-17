@@ -1,0 +1,32 @@
+W29 PORT TAM-LAST PLAYPEN DEMOS FROM LUAJIT TO LUA 5.5
+
+Date: 2026-12-17
+AI harness: Antigravity
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W28
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Port the 9 playpen/demo-* shell scripts in tam-last from luajit to
+  "${LUA:-lua}" so every demo runs unchanged under stock lua 5.5.1
+  (with ffi.so/bit.so) and tam-moon 0.7.0.
+
+
+DONE
+
+  - Replaced luajit with "${LUA:-lua}" across playpen/demo-colors,
+    demo-fullscreen, demo-ime, demo-keys, demo-kitty, demo-layouts,
+    demo-looks, demo-mouse, and demo-scrollback.
+  - Rollback revision: 30a2b95.
+
+
+VERIFIED
+
+  - sh -n clean across all 9 modified demo scripts.
+  - demo-colors and demo-looks executed under /usr/bin/lua 5.5.1 (with
+    LUA_CPATH_5_5) and tam-moon 0.7.0: byte-for-byte identical stdout.
+  - find-51-habits: 0 sure hits; 0 active luajit references outside
+    work/ and AI-BLAME.md.

@@ -9,7 +9,7 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-luajit - <<'LUA'
+"${LUA:-lua}" - <<'LUA'
 local out = io.write
 local fmt = string.format
 
@@ -40,7 +40,7 @@ while :; do
 	case "$line" in
 	'' | q | Q) break ;;
 	*)
-		LINE="$line" luajit -e '
+		LINE="$line" "${LUA:-lua}" -e '
 local s = os.getenv("LINE") or ""
 local out = { "'"'"'" }
 for i = 1, #s do

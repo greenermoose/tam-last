@@ -13,7 +13,7 @@ if [ "${1:-}" != "--in-term" ]; then
 	exec "$ROOT/build/tam-last" -e "$0" --in-term
 fi
 
-exec luajit -e '
+exec "${LUA:-lua}" -e '
 local ffi = require("ffi")
 local bit = require("bit")
 ffi.cdef[[

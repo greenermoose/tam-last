@@ -3,10 +3,13 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-06, with 0.3.12 (W27)
+Updated: 2026-12-17, with W29
 
 
 STATE
+
+  Ported the 9 playpen/demo-* scripts from luajit to "${LUA:-lua}" (W29);
+  verified under stock /usr/bin/lua 5.5.1 and tam-moon 0.7.0 (default: lua).
 
   0.3.12 on dev (W27): logs waits of 1 s or more for frame done or a
   free buffer while visible (tam-pane B13). Not yet installed.

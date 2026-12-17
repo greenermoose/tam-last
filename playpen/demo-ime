@@ -24,7 +24,7 @@ printf '    3. Unfocus this window mid-preedit to verify preedit clears.\n'
 printf '    4. Press Ctrl+C or Ctrl+D to exit.\n\n'
 printf '  Input> '
 
-luajit -e '
+"${LUA:-lua}" -e '
 local ffi = require("ffi")
 ffi.cdef[[
 typedef unsigned char cc_t;

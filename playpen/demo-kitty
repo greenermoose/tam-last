@@ -15,7 +15,7 @@ if ! [ -t 0 ]; then
 	exit 1
 fi
 
-exec luajit -e '
+exec "${LUA:-lua}" -e '
 local ffi = require("ffi")
 local bit = require("bit")
 ffi.cdef[[
