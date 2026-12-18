@@ -3,7 +3,7 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W30
+Updated: 2026-12-18, with W31
 
 
 STATE
@@ -20,7 +20,7 @@ STATE
   verified under stock /usr/bin/lua 5.5.1 and tam-moon 0.7.0 (default: lua).
 
   0.3.12 on dev (W27): logs waits of 1 s or more for frame done or a
-  free buffer while visible (tam-pane B13). Not yet installed.
+  free buffer while visible (tam-pane B13).
 
   0.3.11 on dev: Fix copy broken by modifier-key selection clear (W26).
   Commit 37daf37 called tl_sel_clear() unconditionally in on_key(), so
@@ -122,7 +122,8 @@ NEXT
 
 WAITING FOR FRED
 
-  - Try the 0.3.11 build in daily use (0.3.1 polish plus header
+  - Tamlinux 0.8.5 (Run) and 0.8.6 (Test) both carry 0.3.13.
+    Check the 0.3.11 changes in daily use (0.3.1 polish plus header
     bar, libtam width table, strict number parsing, grapheme
     clusters, Devanagari fallback, and selection clear/copy fixes).
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
