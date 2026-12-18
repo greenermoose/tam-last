@@ -4,7 +4,7 @@
 only libc and `libtam`.
 
 - **Current version:** `0.3.13` (branch `dev`)
-- **Progress:** 3 of 6 phases done (P1–P3 done; P4 in progress)
+- **Progress:** 3 of 6 phases done (PH01–PH03 done; PH04 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -12,12 +12,12 @@ only libc and `libtam`.
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **P1** | 0.0.x | Foundation: Wayland client, TrueType rasterizer, VT emulation, scrollback, looks | [P1-foundation.md](plans/P1-foundation.md) | Done (2026-11-22) |
-| **P2** | 0.1.x | Key path: kitty keyboard protocol, `--keys` trace, compiled layouts, IME | [P2-key-path.md](plans/P2-key-path.md) | Done |
-| **P3** | 0.2.x | Daily parity with foot: OSCs, sync output, search, server mode, `libtam` adoption | [P3-daily-parity.md](plans/P3-daily-parity.md) | Done (2026-11-26) |
-| **P4** | 0.3.x | Daily use in place of foot with daily-use polish and fixes | [P4-dogfood.md](plans/P4-dogfood.md) | In progress |
-| **P5** | 1.0.0 | Replace foot as Tamlinux's terminal (only on Fred's word) | [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md) | Foot is replaced; 1.0.0 waits for Fred |
-| **P6** | 1.1.x | Post-1.0 isolation and embedding: server-mode OOM scopes, headless VT boundary | [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md) | Planned |
+| **PH01** | 0.0.x | Foundation: Wayland client, TrueType rasterizer, VT emulation, scrollback, looks | [P01-foundation.md](plans/P01-foundation.md) | Done (2026-11-22) |
+| **PH02** | 0.1.x | Key path: kitty keyboard protocol, `--keys` trace, compiled layouts, IME | [P02-key-path.md](plans/P02-key-path.md) | Done |
+| **PH03** | 0.2.x | Daily parity with foot: OSCs, sync output, search, server mode, `libtam` adoption | [P03-daily-parity.md](plans/P03-daily-parity.md) | Done (2026-11-26) |
+| **PH04** | 0.3.x | Daily use in place of foot with daily-use polish and fixes | [P04-dogfood.md](plans/P04-dogfood.md) | In progress |
+| **PH05** | 1.0.0 | Replace foot as Tamlinux's terminal (only on Fred's word) | [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md) | Foot is replaced; 1.0.0 waits for Fred |
+| **PH06** | 1.1.x | Post-1.0 isolation and embedding: server-mode OOM scopes, headless VT boundary | [P06-polish-and-embedding.md](plans/P06-polish-and-embedding.md) | Planned |
 
 ## Decided
 
@@ -35,12 +35,12 @@ Fred decided these on 2026-11-17:
 Recorded on 2026-11-28:
 
 - Fred has been using `tam-last` in place of `foot` since Tamlinux 0.7.0
-  (2026-11-26), with `foot` kept installed as fallback while P4 dogfooding
+  (2026-11-26), with `foot` kept installed as fallback while PH04 dogfooding
   runs.
 
 ## Phases and milestones
 
-### Phase P1: Foundation (0.0.x) — [P1-foundation.md](plans/P1-foundation.md)
+### Phase PH01: Foundation (0.0.x) — [P01-foundation.md](plans/P01-foundation.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Recorded on 2026-11-28:
 | **0.0.4** | Scrollback, pointer and wheel, selection, clipboard/primary selection, bracketed paste, mouse reporting | Done (2026-11-21) |
 | **0.0.5** | HiDPI, bold/italic faces, fallback font, drawn box/block chars, and `tam_ini` configuration | Done (2026-11-22) |
 
-### Phase P2: The key path (0.1.x) — [P2-key-path.md](plans/P2-key-path.md)
+### Phase PH02: The key path (0.1.x) — [P02-key-path.md](plans/P02-key-path.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Recorded on 2026-11-28:
 | **0.1.2** | Compiled keyboard layouts with AltGr, dead keys, and compose | Done |
 | **0.1.3** | Input methods via `text-input-v3` | Done |
 
-### Phase P3: Daily parity with foot (0.2.x) — [P3-daily-parity.md](plans/P3-daily-parity.md)
+### Phase PH03: Daily parity with foot (0.2.x) — [P03-daily-parity.md](plans/P03-daily-parity.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ Recorded on 2026-11-28:
 | **0.2.4** | Honor depressed modifiers and align clipboard shortcuts | Done |
 | **0.2.5** | Non-blocking selection reader, `libtam` shared-code adoption, and synthetic AltGr modifier masks | Done (2026-11-26) |
 
-### Phase P4: Dogfood (0.3.x) — [P4-dogfood.md](plans/P4-dogfood.md)
+### Phase PH04: Dogfood (0.3.x) — [P04-dogfood.md](plans/P04-dogfood.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -90,13 +90,13 @@ Recorded on 2026-11-28:
 | **0.3.13** | Prefer plain JetBrains Mono with a Nerd Font symbols fallback | Done (2026-12-07) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
-### Phase P5: The Tamlinux terminal (1.0.0) — [P5-tamlinux-terminal.md](plans/P5-tamlinux-terminal.md)
+### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **1.0.0** | `tam-last` replaces `foot` as Tamlinux's terminal (only on Fred's word) | Replaced in Tamlinux 0.7 (Foot removed, released as 0.7.27); the 1.0.0 number waits for Fred |
 
-### Phase P6: Post-1.0 isolation and embedding (1.1.x) — [P6-polish-and-embedding.md](plans/P6-polish-and-embedding.md)
+### Phase PH06: Post-1.0 isolation and embedding (1.1.x) — [P06-polish-and-embedding.md](plans/P06-polish-and-embedding.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |

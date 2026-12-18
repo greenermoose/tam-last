@@ -11,6 +11,14 @@
 # from LIBTAM_PREFIX (see arch/dependencies.md). No pkg-config, no
 # wayland-scanner: the Wayland code is our own.
 
+LUA ?= lua
+TIMING ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 DATADIR ?= $(PREFIX)/share
@@ -52,7 +60,12 @@ TESTS = $(B)/tests/test_wire $(B)/tests/test_vt $(B)/tests/test_ttf \
 	$(B)/tests/test_keys $(B)/tests/test_render $(B)/tests/test_config \
 	$(B)/tests/test_modes $(B)/tests/test_ipc
 
-all: $(B)/tam-last $(B)/terminfo/t/tam-last
+all:
+	+@$(RUN_SESSION) "tam-last: all" $(MAKE) --no-print-directory _all
+
+_all:
+	@$(RUN_STAGE) "Build tam-last" $(MAKE) --no-print-directory $(B)/tam-last
+	@$(RUN_STAGE) "Compile terminfo" $(MAKE) --no-print-directory $(B)/terminfo/t/tam-last
 
 $(B)/terminfo/t/tam-last: terminfo/tam-last.ti
 	@mkdir -p $(B)/terminfo
@@ -83,37 +96,58 @@ $(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Itests $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LDLIBS)
 
-test: $(TESTS) $(B)/tam-last $(B)/terminfo/t/tam-last
-	@for t in $(TESTS); do $$t $(B)/tests || exit 1; done
-	@test "$$($(B)/tam-last --version)" = "tam-last $(VERSION)" || \
-		{ echo "version: FAILED (binary does not say $(VERSION))"; exit 1; }
-	@echo "version: tam-last $(VERSION): ok"
-	@TERMINFO=$(B)/terminfo infocmp -x tam-last >/dev/null && \
-		TERMINFO=$(B)/terminfo infocmp -x tam-last-direct >/dev/null || \
-		{ echo "terminfo: FAILED"; exit 1; }
-	@echo "terminfo: tam-last, tam-last-direct: ok"
-	@sh tests/headless.sh $(B)/tam-last $(TAM_PANE)
+test:
+	+@$(RUN_SESSION) "tam-last: test" $(MAKE) --no-print-directory _test
+
+_test:
+	@$(RUN_STAGE) "Build tam-last" $(MAKE) --no-print-directory $(B)/tam-last
+	@$(RUN_STAGE) "Compile terminfo" $(MAKE) --no-print-directory $(B)/terminfo/t/tam-last
+	@$(RUN_STAGE) "Build unit tests" $(MAKE) --no-print-directory $(TESTS)
+	@$(RUN_STAGE) "Unit tests" sh -c 'for t in $(TESTS); do "$$t" "$(B)/tests" || exit 1; done'
+	@$(RUN_STAGE) "Version and terminfo check" sh -c '\
+		test "$$($(B)/tam-last --version)" = "tam-last $(VERSION)" || \
+			{ echo "version: FAILED (binary does not say $(VERSION))"; exit 1; }; \
+		echo "version: tam-last $(VERSION): ok"; \
+		TERMINFO=$(B)/terminfo infocmp -x tam-last >/dev/null && \
+			TERMINFO=$(B)/terminfo infocmp -x tam-last-direct >/dev/null || \
+			{ echo "terminfo: FAILED"; exit 1; }; \
+		echo "terminfo: tam-last, tam-last-direct: ok"'
+	@$(RUN_STAGE) "Headless compositor check" sh tests/headless.sh $(B)/tam-last $(TAM_PANE)
 
 sanitize:
-	$(MAKE) B=build/sanitize \
-		CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
-		test
+	+@$(RUN_SESSION) "tam-last: sanitize" $(MAKE) --no-print-directory _sanitize
 
-install: $(B)/tam-last
-	install -Dm755 $(B)/tam-last $(DESTDIR)$(BINDIR)/tam-last
-	ln -sf tam-last $(DESTDIR)$(BINDIR)/tam-last-client
-	mkdir -p $(DESTDIR)$(TERMINFODIR)
-	$(TIC) -x -o $(DESTDIR)$(TERMINFODIR) terminfo/tam-last.ti
+_sanitize:
+	+@$(MAKE) --no-print-directory B=build/sanitize \
+		CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
+		_test
+
+install:
+	+@$(RUN_SESSION) "tam-last: install" $(MAKE) --no-print-directory _install
+
+_install:
+	@$(RUN_STAGE) "Build tam-last" $(MAKE) --no-print-directory $(B)/tam-last
+	@$(RUN_STAGE) "Install tam-last" sh -c '\
+		install -Dm755 "$(B)/tam-last" "$(DESTDIR)$(BINDIR)/tam-last" && \
+		ln -sf tam-last "$(DESTDIR)$(BINDIR)/tam-last-client" && \
+		mkdir -p "$(DESTDIR)$(TERMINFODIR)" && \
+		"$(TIC)" -x -o "$(DESTDIR)$(TERMINFODIR)" terminfo/tam-last.ti'
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/tam-last \
+	+@$(RUN_SESSION) "tam-last: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
+	@$(RUN_STAGE) "Uninstall tam-last" rm -f $(DESTDIR)$(BINDIR)/tam-last \
 		$(DESTDIR)$(BINDIR)/tam-last-client \
 		$(DESTDIR)$(TERMINFODIR)/t/tam-last \
 		$(DESTDIR)$(TERMINFODIR)/t/tam-last-direct
 
 clean:
-	rm -rf build
+	+@$(RUN_SESSION) "tam-last: clean" $(MAKE) --no-print-directory _clean
 
-.PHONY: all test sanitize install uninstall clean
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf build
+
+.PHONY: all _all test _test sanitize _sanitize install _install uninstall _uninstall clean _clean
 
 -include $(shell find $(B) -name '*.d' 2>/dev/null)

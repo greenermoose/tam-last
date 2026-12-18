@@ -1,0 +1,40 @@
+W30 ADOPT TAM-IDOL 1.8.1 STANDARD
+
+Date: 2026-12-18
+AI harness: Antigravity 1.6.0
+AI model: Gemini 4 Neon
+Commits: the commit that adds this record
+Continues: W29
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Bring tam-last up to the tam-idol 1.8.1 standard on dev without
+  bumping VERSION: migrate roadmap phase identifiers to PH01-PH06,
+  rename plan files to P01-P07, sync plans/README-plans, adopt the
+  1.8.0 Make script timing standard, and update README and work records.
+
+
+DONE
+
+  - Migrated ROADMAP.md phases P1-P6 to PH01-PH06 and updated plan links.
+  - Renamed plans/P1-foundation.md..P6-polish-and-embedding.md to
+    plans/P01-foundation.md..P06-polish-and-embedding.md and
+    plans/selection-clear-persist.md to
+    plans/P07-selection-clear-persist.md.
+  - Synced plans/README-plans preamble above IN THIS REPOSITORY to
+    tam-idol's standard text and updated the repository index.
+  - Added tools/make-timer.lua from tam-idol and wired Makefile
+    (all, test, sanitize, install, uninstall, clean) with TIMING ?= 1,
+    export TIMING, RUN_SESSION, and RUN_STAGE.
+  - Updated README to "Follows the tam-idol 1.8.1 standard." and
+    updated work/WHATNOW.
+
+
+VERIFIED
+
+  - idol-check: tam-last: follows the tam-idol 1.8.1 standard.
+  - make, make TIMING=0 all, and make test (unit tests, version and
+    terminfo check, and headless compositor check): all pass with
+    expected timing output.
