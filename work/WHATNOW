@@ -122,7 +122,7 @@ NEXT
 
 WAITING FOR FRED
 
-  - Tamlinux 0.8.5 (Run) and 0.8.6 (Test) both carry 0.3.13.
+  - Tamlinux 0.8.7 (Run) carries 0.3.13.
     Check the 0.3.11 changes in daily use (0.3.1 polish plus header
     bar, libtam width table, strict number parsing, grapheme
     clusters, Devanagari fallback, and selection clear/copy fixes).
