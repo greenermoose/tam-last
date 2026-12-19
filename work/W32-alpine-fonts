@@ -1,0 +1,24 @@
+W32 FIND FONTS IN ALPINE FOLDERS
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "On macprosm all I see is a blank screen with a cursor. What
+  should I be seeing?"
+
+DONE
+
+  - 0.3.14: also look for JetBrains Mono and the Nerd Font symbols where
+    Alpine installs them. make test passes on Arch and tam-last builds on
+    Alpine 3.25.1.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - A sans font must still be installed. Alpine's is font-noto.

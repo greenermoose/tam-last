@@ -28,6 +28,7 @@
  * still have it. */
 static const char *const known_fonts[] = {
 	"/usr/share/fonts/TTF/JetBrainsMono-Regular.ttf",
+	"/usr/share/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf",
 	"/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
 	"/usr/share/fonts/TTF/DejaVuSansMono.ttf",
 	"/usr/share/fonts/dejavu/DejaVuSansMono.ttf",
@@ -40,6 +41,7 @@ static const char *const known_fonts[] = {
  * plain JetBrains Mono does not have them. */
 static const char *const known_fallbacks[] = {
 	"/usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf",
+	"/usr/share/fonts/nerd-fonts/SymbolsNerdFontMono-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSansSymbols-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSans-Regular.ttf",
