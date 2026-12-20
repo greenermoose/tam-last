@@ -3,10 +3,13 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-20, with W36
+Updated: 2026-12-20, with W37
 
 
 STATE
+
+  Forced close can leave a zombie under the persistent server.
+  Track this separately from the exit status fix.
 
   0.3.20 on dev (W36): the exit status of a window's program is no longer
   lost (bugs/B2). Closing a window while its program runs now returns 129,
