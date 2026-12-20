@@ -59,7 +59,8 @@ CORE_SRCS = src/wl/conn.c src/wl/proto.c src/window.c src/shm.c \
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS)) $(B)/keys/layouts_gen.o
 TESTS = $(B)/tests/test_wire $(B)/tests/test_vt $(B)/tests/test_ttf \
 	$(B)/tests/test_keys $(B)/tests/test_render $(B)/tests/test_config \
-	$(B)/tests/test_modes $(B)/tests/test_ipc
+	$(B)/tests/test_modes $(B)/tests/test_ipc \
+	$(B)/tests/test_session_keys
 
 all:
 	+@$(RUN_SESSION) "tam-last: all" $(MAKE) --no-print-directory _all
@@ -92,6 +93,8 @@ $(B)/%.o: src/%.c
 
 # main.c, term.c, and render.c report the version, so rebuild them when VERSION changes.
 $(B)/main.o $(B)/term.o $(B)/render.o: VERSION
+
+$(B)/tests/test_session_keys: src/main.c VERSION
 
 $(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM_KEYMAP) $(LIBTAM) tests/check.h
 	@mkdir -p $(@D)

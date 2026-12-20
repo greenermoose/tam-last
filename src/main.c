@@ -1427,6 +1427,9 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		}
 		return;
 	}
+	/* Enter ends a pending sequence, then goes to the program as usual. */
+	if (code == TL_KEY_ENTER || code == TL_KEY_KPENTER)
+		tl_compose_reset(&a->compose);
 	if (!ctrl_alt_meta && !tl_key_is_modifier(code)) {
 		struct tl_key_modes m = key_modes(a);
 		uint32_t sym = tl_key_char(code, mods, &m);
