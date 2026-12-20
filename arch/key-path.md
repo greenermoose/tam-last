@@ -161,3 +161,24 @@ change on either side that breaks the pair fails the build.
 The frame callback is what keeps this cheap: however fast a program
 writes, tam-last draws at most once per frame the compositor asks for,
 and not at all when nothing changed.
+
+## Compose ownership
+
+Design proposal, 2026-12-19.
+
+The terminal decides how keystrokes reach the foreground program.
+Arrow keys in application mode, Ctrl combinations, Alt prefixes and
+terminal shortcuts depend on terminal state. A desktop input method
+cannot infer those choices from the focused window.
+
+The terminal also needs local composition when it receives raw keys.
+Its `tl_compose_feed` and `layouts/compose` predate the equivalent Ta
+code. Both tables matched on 2026-12-19. Move the shared character
+calculation to libtam-keymap behind the existing terminal API. Keep
+terminal modes, cancellation, repeat and pseudoterminal writes here.
+
+Compare bytes at the pseudoterminal. Compose, apostrophe, e must write
+C3 A9 once in UTF-8. Escape must cancel a pending sequence according to
+the terminal's existing behavior. Check arrow keys, Ctrl+C and Alt
+sequences before and after the change. Preserve standalone operation
+without a desktop input method.

@@ -3,10 +3,13 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-19, with W32
+Updated: 2026-12-19, with W33
 
 
 STATE
+
+  W33 on dev. Separate terminal encoding from shared Compose rules in the
+  design. See arch/key-path.md.
 
   0.3.14 in Tamlinux 0.8.8 (Test; W32): finds fonts in Alpine's folders.
   Tamlinux 0.8.7 (Run) carries 0.3.13.

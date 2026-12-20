@@ -1,0 +1,24 @@
+W33 SEPARATE TERMINAL ENCODING FROM SHARED COMPOSE RULES IN THE DESIGN
+
+Date: 2026-12-19
+AI harness: codex 0.179.0
+AI model: gpt-6.3-astra
+
+GUIDANCE
+
+  Fred: "Write up your thoughts and save them in an appropriate place in
+  each affected repo."
+  Fred: "Where would the best place be to centralize the rules?"
+
+DONE
+
+  Documented the terminal adapter and the boundary with libtam-keymap.
+  Recorded keyboard ownership in arch/key-path.md.
+
+FAILED
+
+  No runtime changes. Shared matcher migration remains a proposal.
+
+HANDOFF
+
+  Verify control sequences and shortcuts alongside composed text.
