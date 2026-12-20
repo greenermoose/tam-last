@@ -76,9 +76,13 @@ size_t tl_ipc_frame_len(const uint8_t hdr[TL_IPC_HDR_LEN]);
  * Returns fd >= 0, or -1 with a message in err. */
 int tl_ipc_listen(const char *path, char *err, size_t errlen);
 
+/* What the client returns when the program's exit status is lost. */
+#define TL_IPC_STATUS_LOST 255
+
 /* Client side: connect to path, send req, wait for ACK (and EXIT unless
  * TL_IPC_F_NO_WAIT). Prints clear errors to stderr and returns the child's
- * exit code (0 on --no-wait success, 1 on connection/protocol error). */
+ * exit code (0 on --no-wait success, 1 on connection/protocol error,
+ * TL_IPC_STATUS_LOST if the server goes away without sending it). */
 int tl_ipc_run_client(const char *path, const struct tl_ipc_launch *req);
 
 /* Write all bytes to a (possibly non-blocking) fd with short retry; returns

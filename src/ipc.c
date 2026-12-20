@@ -509,16 +509,14 @@ int tl_ipc_run_client(const char *path, const struct tl_ipc_launch *req)
 	}
 
 	/* Wait for the window's program to exit and return its exit code. */
-	if (read_frame(fd, msg, TL_IPC_MAX_MSG, &rlen) != 0) {
+	int32_t exit_code = TL_IPC_STATUS_LOST;
+	if (read_frame(fd, msg, TL_IPC_MAX_MSG, &rlen) != 0 ||
+	    tl_ipc_decode_exit(msg, rlen, &exit_code) != 0) {
+		fprintf(stderr, "tam-last: the server did not send the program's "
+			"exit status\n");
 		close(fd);
 		free(msg);
-		return 0;
-	}
-	int32_t exit_code = 0;
-	if (tl_ipc_decode_exit(msg, rlen, &exit_code) != 0) {
-		close(fd);
-		free(msg);
-		return 1;
+		return TL_IPC_STATUS_LOST;
 	}
 	close(fd);
 	free(msg);

@@ -200,6 +200,34 @@ static void test_socket_lifecycle_and_handshake(void)
 	CHECK(waitpid(pid, &wst, 0) == pid);
 	CHECK(WIFEXITED(wst) && WEXITSTATUS(wst) == 7);
 
+	/* A server that goes away without an exit status is not a success. */
+	pid = fork();
+	CHECK(pid >= 0);
+	if (pid == 0) {
+		struct tl_ipc_launch req;
+		memset(&req, 0, sizeof(req));
+		req.cwd = dir;
+		_exit(tl_ipc_run_client(sock, &req));
+	}
+	CHECK(poll(&pf, 1, 2000) == 1);
+	cfd = accept(lfd, NULL, NULL);
+	CHECK(cfd >= 0);
+	/* Take the whole request first: closing with unread data is a reset. */
+	for (rlen = want = 0; want == 0 || rlen < want;) {
+		ssize_t n = read(cfd, rbuf + rlen, sizeof(rbuf) - rlen);
+		if (n <= 0)
+			break;
+		rlen += (size_t)n;
+		if (rlen >= TL_IPC_HDR_LEN)
+			want = tl_ipc_frame_len(rbuf);
+	}
+	CHECK(want > 0 && rlen == want);
+	an = tl_ipc_encode_ack(0, NULL, ack, sizeof(ack));
+	CHECK(tl_ipc_write_all(cfd, ack, an) == 0);
+	close(cfd);
+	CHECK(waitpid(pid, &wst, 0) == pid);
+	CHECK(WIFEXITED(wst) && WEXITSTATUS(wst) == TL_IPC_STATUS_LOST);
+
 	/* Closing lfd leaves a stale socket; a new tl_ipc_listen replaces it. */
 	close(lfd);
 	int lfd2 = tl_ipc_listen(sock, err, sizeof(err));

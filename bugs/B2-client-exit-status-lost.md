@@ -1,11 +1,11 @@
 # B2: tam-last --client sometimes exits 0 when its program failed
 
-- **Status:** Confirmed
+- **Status:** Fix available
 - **Severity:** medium (a script that runs a command through
   `tam-last --client -e` can see success when the command failed)
 - **Affected versions:** since the server/client mode (the 50 ms reap
   wait dates from `b6f618f`, 0.0.4); seen on 0.3.5 to 0.3.7
-- **Fixed in:**
+- **Fixed in:** 0.3.20
 - **Reported:** 2026-11-30, Claude Opus 5.5
 - **Found by:** the libtam 0.20.7 consumer upgrade (libtam work/W36):
   `make test`'s headless check failed once in a full rebuild run.
@@ -60,6 +60,14 @@ There are two parts, both in `src/main.c` and `src/ipc.c`.
    be read, so a server that dies or closes early looks like success
    too.
 
+**Correction, 2026-12-20.** The 50 ms was never really waited. The
+child's own SIGCHLD interrupts the `poll`, which returns -1 (EINTR), and
+the code took anything but a positive result for a timeout. Probes on
+Void glibc and musl showed the wait ending after 11 to 35 microseconds
+with no status in every failure. The exit frame always arrived, so
+part 2 did not cause them. Windows started without `--client` use the
+same loop and also returned 0.
+
 ## Proposed fix
 
 1. Do not finalize a session until its child is reaped.
@@ -85,3 +93,25 @@ There are two parts, both in `src/main.c` and `src/ipc.c`.
    pty early and delays the child's exit, and expect the exact status.
 
 ## Fix and verification
+
+0.3.20, without the timers proposed above:
+
+- A session ends when SIGCHLD lets the server collect its program, not
+  when the pty ends. A program that closes its terminal and keeps running
+  keeps its window until it exits or the window is closed.
+- Closing the window, or stopping the server, while the program runs
+  reports 129 (128 + SIGHUP).
+- A client that gets no exit status prints an error and returns 255.
+
+`tests/headless.sh` runs a program that closes its terminal 0.3 s before
+`exit 7`, and stops the server under a running client. 0.3.19 returns 0
+for both, every time. `tests/test_ipc.c` drops the connection before the
+exit frame.
+
+Repeated headless checks, 30 idle and 30 beside 16 busy loops, on
+2026-12-20. Runs with a wrong status:
+
+- 0.3.19: Void glibc 3 and 4, Void musl 4 and 5.
+- 0.3.20: none on Void glibc, Void musl or Arch.
+
+Still to do: check it in the build Fred runs.

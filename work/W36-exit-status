@@ -1,0 +1,32 @@
+W36 KEEP THE PROGRAM'S EXIT STATUS
+
+Date: 2026-12-20
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Reproduce the musl client exit-status failure (0 instead of 7),
+  diagnose and correct it. Repair the failed Nerd Font probe and prove
+  actual glyph resolution through the Void fallback path. Test both Void
+  libc variants and Arch regressions."
+
+DONE
+
+  - 0.3.20 fixes bugs/B2. The fault was not specific to musl: glibc lost
+    the status as often. The server's wait for the child was interrupted
+    by that child's own SIGCHLD and taken for a timeout.
+  - New checks in tests/headless.sh and tests/test_ipc.c fail on 0.3.19.
+  - tests/test_ttf.c proves U+F015 is drawn from the symbols font, in
+    whichever folder the distribution uses. It fails without Void's path.
+
+FAILED
+
+  - strace slowed the server enough to hide the fault. Print statements
+    in a throwaway copy found it.
+
+HANDOFF
+
+  From reading the code, not tested: when a window is closed while its
+  program runs, the server never collects that program, so a long-lived
+  server may keep a zombie for each one. B2 does not cover it.

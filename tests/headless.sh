@@ -50,7 +50,23 @@ c1=\$!
 echo \$? > "$dir/status_client"
 wait "\$c1" || true
 
+# A program can close its terminal well before it exits. That gap is what a
+# busy machine stretches, so hold it open here (bugs/B2).
+"$last" --client --socket "$dir/srv.sock" -e sh -c 'exec </dev/null >/dev/null 2>&1; sleep 0.3; exit 7'
+echo \$? > "$dir/status_early_close"
+
+# Stopping the server hangs up a running program: never a success.
+"$last" --client --socket "$dir/srv.sock" -e sleep 30 &
+c2=\$!
+i=0
+while [ "\$(grep -c 'window mapped: tam-last' "$dir/log")" -lt 5 ] &&
+      [ "\$i" -lt 100 ]; do
+	sleep 0.05
+	i=\$((i + 1))
+done
 kill -TERM "\$srv_pid"
+wait "\$c2"
+echo \$? > "$dir/status_hangup"
 wait "\$srv_pid"
 echo \$? > "$dir/status_server"
 EOF
@@ -71,10 +87,10 @@ wait "$pid"
 
 fail=0
 mapped=$(grep -c 'window mapped: tam-last' "$dir/log" 2>/dev/null || echo 0)
-if [ "$mapped" -ge 3 ]; then
+if [ "$mapped" -ge 5 ]; then
 	echo "headless: windows mapped ($mapped): ok"
 else
-	echo "headless: windows mapped: FAILED (got $mapped, want >= 3)"
+	echo "headless: windows mapped: FAILED (got $mapped, want >= 5)"
 	fail=1
 fi
 status=$(cat "$dir/status_standalone" 2>/dev/null)
@@ -89,6 +105,20 @@ if [ "$cstatus" = 7 ]; then
 	echo "headless: client exit status: ok"
 else
 	echo "headless: client exit status: FAILED (got '${cstatus:-none}', want 7)"
+	fail=1
+fi
+estatus=$(cat "$dir/status_early_close" 2>/dev/null)
+if [ "$estatus" = 7 ]; then
+	echo "headless: exit status after closing the terminal: ok"
+else
+	echo "headless: exit status after closing the terminal: FAILED (got '${estatus:-none}', want 7)"
+	fail=1
+fi
+hstatus=$(cat "$dir/status_hangup" 2>/dev/null)
+if [ "$hstatus" = 129 ]; then
+	echo "headless: exit status after a hangup: ok"
+else
+	echo "headless: exit status after a hangup: FAILED (got '${hstatus:-none}', want 129)"
 	fail=1
 fi
 cpwd=$(cat "$dir/client_pwd" 2>/dev/null)

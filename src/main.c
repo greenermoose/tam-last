@@ -1825,10 +1825,19 @@ static bool read_pty(struct tl_session *a)
 	return true;
 }
 
+/* Collect the program's exit status. Returns false while it still runs. */
 static bool reap_session(struct tl_session *a)
 {
 	int st;
-	pid_t r = waitpid(a->pty.pid, &st, WNOHANG);
+	pid_t r;
+	do
+		r = waitpid(a->pty.pid, &st, WNOHANG);
+	while (r < 0 && errno == EINTR);
+	if (r < 0) {
+		/* No such child: its status cannot be known any more. */
+		a->exit_status = TL_IPC_STATUS_LOST;
+		return true;
+	}
 	if (r != a->pty.pid)
 		return false;
 	if (WIFEXITED(st))
@@ -1970,10 +1979,16 @@ static int session_create(struct tl_server *srv,
 static void session_destroy(struct tl_server *srv, size_t idx)
 {
 	struct tl_session *a = srv->sessions[idx];
-	srv->last_exit_status = a->exit_status;
 
+	/* Only a closed window or a stopping server gets here while the program
+	 * runs. The hangup is then its outcome: never report success. */
 	if (!a->child_done)
+		a->child_done = reap_session(a);
+	if (!a->child_done) {
 		kill(-a->pty.pid, SIGHUP);
+		a->exit_status = 128 + SIGHUP;
+	}
+	srv->last_exit_status = a->exit_status;
 	if (a->client_fd >= 0) {
 		uint8_t msg[32];
 		size_t n = tl_ipc_encode_exit(a->exit_status, msg, sizeof(msg));
@@ -2369,23 +2384,18 @@ static int run_server_loop(struct tl_server *srv)
 		}
 		(void)tl_action_check_deadlines(&srv->actions);
 
-		/* Finalize and remove any finished or closed sessions. */
+		/* Finalize and remove any finished or closed sessions. A program
+		 * closes its terminal before its exit status is ready, so the end
+		 * of the pty is not the end of the session: SIGCHLD is. */
 		for (size_t i = 0; i < srv->nsessions; ) {
 			struct tl_session *a = srv->sessions[i];
-			if (!a->closing && !a->child_done && a->pty_open) {
+			if (!a->closing && !a->child_done) {
 				i++;
 				continue;
 			}
 			if (!a->closing) {
 				if (a->pty_open)
 					a->pty_open = read_pty(a);
-				if (!a->child_done)
-					a->child_done = reap_session(a);
-				if (!a->child_done) {
-					struct pollfd sp = { sig_pipe[0], POLLIN, 0 };
-					if (poll(&sp, 1, 50) > 0)
-						a->child_done = reap_session(a);
-				}
 				if (a->term.dirty)
 					draw(a, true);
 			}

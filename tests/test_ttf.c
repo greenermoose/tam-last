@@ -21,6 +21,79 @@ static long mask_sum(const uint8_t *m, int w, int h)
 	return s;
 }
 
+/* Nerd Font icons must come from the installed symbols font, whichever
+ * folder the distribution puts it in, and must draw as more than a blank or
+ * the missing-glyph box. */
+static void test_symbols_fallback(void)
+{
+	static const char *const paths[] = {
+		"/usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf",
+		"/usr/share/fonts/nerd-fonts/SymbolsNerdFontMono-Regular.ttf",
+		"/usr/share/fonts/NerdFonts/ttf/symbols/"
+			"SymbolsNerdFontMono-Regular.ttf",
+	};
+	const char *symbols = NULL;
+	for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++)
+		if (symbols == NULL && access(paths[i], R_OK) == 0)
+			symbols = paths[i];
+	const char *main_font = tl_font_find(NULL);
+	if (symbols == NULL || main_font == NULL) {
+		printf("test_ttf: Nerd Font symbols: skipped (%s not installed)\n",
+			symbols == NULL ? "symbols font" : "main font");
+		return;
+	}
+
+	struct tl_font font;
+	char err[160];
+	const uint32_t icon = 0xF015, unmapped = 0x0378;
+	if (tl_font_open(&font, main_font, 9, 96, err, sizeof(err)) != 0) {
+		CHECK(!"the main font opens");
+		return;
+	}
+	if (tl_ttf_glyph(&font.ttf, icon) != 0) {
+		printf("test_ttf: Nerd Font symbols: skipped (%s has them)\n",
+			main_font);
+		tl_font_close(&font);
+		return;
+	}
+	tl_font_load_default_fallbacks(&font);
+	size_t k = 0;
+	while (k < font.nfallbacks &&
+	       tl_ttf_glyph(&font.fallbacks[k].ttf, icon) == 0)
+		k++;
+	CHECK(k < font.nfallbacks);
+	if (k < font.nfallbacks) {
+		/* The face that supplies it is that very file. */
+		const struct tl_face *face = &font.fallbacks[k];
+		FILE *fp = fopen(symbols, "rb");
+		uint8_t *want = malloc(face->map_len + 1);
+		CHECK(fp != NULL && want != NULL);
+		if (fp != NULL && want != NULL)
+			CHECK(fread(want, 1, face->map_len + 1, fp) ==
+					face->map_len &&
+				memcmp(want, face->map, face->map_len) == 0);
+		free(want);
+		if (fp != NULL)
+			fclose(fp);
+	}
+	const struct tl_glyph *g = tl_font_glyph(&font, icon, 1);
+	const uint8_t *drawn = g != NULL ? g->mask : NULL;
+	g = tl_font_glyph(&font, unmapped, 1);
+	const uint8_t *missing = g != NULL ? g->mask : NULL;
+	CHECK(drawn != NULL && missing != NULL);
+	if (drawn != NULL && missing != NULL) {
+		long sum = mask_sum(drawn, font.cell_w, font.cell_h);
+		CHECK(sum > 0);
+		CHECK(memcmp(drawn, missing,
+			(size_t)font.cell_w * (size_t)font.cell_h) != 0);
+		if (k < font.nfallbacks)
+			printf("test_ttf: Nerd Font symbols: U+F015 from %s"
+				" (main font %s, coverage %ld)\n", symbols,
+				main_font, sum);
+	}
+	tl_font_close(&font);
+}
+
 int main(void)
 {
 	struct fx fx;
@@ -140,6 +213,8 @@ int main(void)
 	} else {
 		printf("test_ttf: %s not installed; skipped\n", real);
 	}
+
+	test_symbols_fallback();
 
 	tl_outline_free(&o);
 	CHECK_DONE("test_ttf");
