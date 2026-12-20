@@ -1,0 +1,26 @@
+W35 END COMPOSE SEQUENCES CLEANLY
+
+Date: 2026-12-20
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred approved the recommendations: type an invalid final key, clear a
+  pending accent on other keys, and plan Ta's layout separately.
+
+DONE
+
+  - 0.3.18: a letter that no rule accepts is sent instead of dropped.
+  - Arrows, Home, Delete, Tab, Page Up, function keys and shortcuts end a
+    pending sequence and do their usual work. Backspace only cancels it.
+  - The new checks failed before the change. All tests and the sanitizer
+    build pass.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Tamlinux plan P39 covers following the session's keyboard layout.

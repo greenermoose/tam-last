@@ -47,6 +47,54 @@ int main(void)
 	press(&a, TL_KEY_EQUAL);
 	CHECK(queued(&a, "\rc="));
 
+	/* So does any other key that types no character. */
+	static const struct { uint32_t code; const char *want; } plain[] = {
+		{ TL_KEY_LEFT, "\x1b[De" }, { TL_KEY_HOME, "\x1b[He" },
+		{ TL_KEY_DELETE, "\x1b[3~e" }, { TL_KEY_F1, "\x1bOPe" },
+		{ TL_KEY_TAB, "\te" },
+		{ TL_KEY_PAGEUP, "e" }, /* scrolls the view */
+	};
+	for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); i++) {
+		press(&a, TL_KEY_APOSTROPHE);
+		press(&a, plain[i].code);
+		press(&a, TL_KEY_E);
+		CHECK(queued(&a, plain[i].want));
+	}
+	press(&a, TL_KEY_APOSTROPHE);
+	on_key(&a, TL_KEY_LEFTCTRL, true);
+	press(&a, TL_KEY_C);
+	on_key(&a, TL_KEY_LEFTCTRL, false);
+	press(&a, TL_KEY_E);
+	CHECK(queued(&a, "\x03" "e"));
+
+	/* Backspace and Escape only cancel it. */
+	press(&a, TL_KEY_APOSTROPHE);
+	press(&a, TL_KEY_BACKSPACE);
+	press(&a, TL_KEY_E);
+	press(&a, TL_KEY_BACKSPACE);
+	CHECK(queued(&a, "e\x7f"));
+	press(&a, TL_KEY_APOSTROPHE);
+	press(&a, TL_KEY_ESC);
+	press(&a, TL_KEY_E);
+	CHECK(queued(&a, "e"));
+
+	/* Shift is part of typing a letter. */
+	press(&a, TL_KEY_APOSTROPHE);
+	on_key(&a, TL_KEY_LEFTSHIFT, true);
+	press(&a, TL_KEY_E);
+	on_key(&a, TL_KEY_LEFTSHIFT, false);
+	CHECK(queued(&a, "É"));
+
+	/* A key that no rule accepts is typed; a dead key starts over. */
+	press(&a, TL_KEY_APOSTROPHE);
+	press(&a, TL_KEY_X);
+	press(&a, TL_KEY_E);
+	CHECK(queued(&a, "xe"));
+	press(&a, TL_KEY_APOSTROPHE);
+	press(&a, TL_KEY_GRAVE);
+	press(&a, TL_KEY_E);
+	CHECK(queued(&a, "è"));
+
 	free(a.pty.out);
 	tl_term_free(&a.term);
 	CHECK_DONE("test_session_keys");

@@ -175,10 +175,10 @@ libtam-keymap (`tam_compose(3)`). `src/keys/compose.c` is an adapter
 from layout symbols to keysyms. Terminal modes, cancellation, repeat and
 pseudoterminal writes stay here.
 
-Escape cancels a pending sequence and is not sent. Enter ends it and is
-sent. A letter that no rule accepts is dropped with the sequence. Focus
-loss, input-method text and a paste also reset it.
+Escape and Backspace cancel a pending sequence and are not sent. Any
+other key or shortcut that types no character ends it, then does its
+usual work. When no rule accepts a letter, the accent is dropped and the
+letter is sent. Another dead key starts over. Focus loss, input-method
+text and a paste also reset it.
 
-Known gap: keys without a character, such as arrows, Tab, Backspace and
-function keys, reach the program but leave the sequence pending.
 `tests/test_session_keys.c` checks the bytes queued for the program.

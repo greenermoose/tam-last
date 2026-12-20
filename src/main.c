@@ -1142,6 +1142,27 @@ static int view_abs_y(const struct tl_session *a, int cy)
 	return sb - vo + cy;
 }
 
+/* A key press that types no character ends a pending Compose or dead-key
+ * sequence. Returns true when the key did only that: Backspace takes back
+ * the sequence instead of a character. Escape is handled in on_key. */
+static bool end_sequence(struct tl_session *a, uint32_t code, unsigned mods)
+{
+	if (!tl_compose_active(&a->compose) || tl_key_is_modifier(code) ||
+	    code == TL_KEY_ESC)
+		return false;
+	struct tl_key_modes m = key_modes(a);
+	bool shortcut = (mods & (TL_MOD_CTRL | TL_MOD_ALT | TL_MOD_META)) != 0;
+	if (!shortcut &&
+	    (code == TL_KEY_COMPOSE || tl_key_char(code, mods, &m) != 0))
+		return false;
+	tl_compose_reset(&a->compose);
+	if (shortcut || code != TL_KEY_BACKSPACE)
+		return false;
+	if (a->keys_mode)
+		trace_key(a, code, TL_KEY_PRESS, &m, NULL, 0, "compose-cancel");
+	return true;
+}
+
 static void on_key(void *ud, uint32_t code, bool pressed)
 {
 	struct tl_session *a = ud;
@@ -1165,6 +1186,8 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		return;
 	}
 	unsigned mods = tl_kbd_mods(&a->kbd);
+	if (end_sequence(a, code, mods))
+		return;
 	if (a->close_confirm) {
 		if (code == TL_KEY_Y || code == TL_KEY_ENTER ||
 		    code == TL_KEY_KPENTER) {
@@ -1427,9 +1450,6 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		}
 		return;
 	}
-	/* Enter ends a pending sequence, then goes to the program as usual. */
-	if (code == TL_KEY_ENTER || code == TL_KEY_KPENTER)
-		tl_compose_reset(&a->compose);
 	if (!ctrl_alt_meta && !tl_key_is_modifier(code)) {
 		struct tl_key_modes m = key_modes(a);
 		uint32_t sym = tl_key_char(code, mods, &m);
@@ -1439,6 +1459,11 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 			uint32_t cp = 0;
 			enum tl_compose_status st =
 				tl_compose_feed(&a->compose, sym, &cp);
+			/* No rule accepts this key. Take it as if no sequence
+			 * had been pending: a dead key starts a new one, and
+			 * anything else is typed below. */
+			if (st == TL_COMPOSE_CANCELLED)
+				st = tl_compose_feed(&a->compose, sym, &cp);
 			if (st == TL_COMPOSE_PENDING) {
 				if (a->keys_mode) {
 					const char *dn = tl_dead_key_name(sym);
@@ -1460,12 +1485,6 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 					trace_key(a, code, TL_KEY_PRESS, &m,
 						seq, n, note);
 				}
-				return;
-			}
-			if (st == TL_COMPOSE_CANCELLED) {
-				if (a->keys_mode)
-					trace_key(a, code, TL_KEY_PRESS, &m,
-						NULL, 0, "compose-cancel");
 				return;
 			}
 		}
