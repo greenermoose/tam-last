@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <tam_keymap.h>
+
 #include "tam-last/evdev.h"
 
 enum {
@@ -83,9 +85,7 @@ enum tl_compose_status {
 };
 
 struct tl_compose {
-	uint32_t seq[TL_COMPOSE_MAX];
-	uint8_t len;
-	bool active;
+	struct tam_compose state;
 };
 
 /* Generated layout and compose tables (build/layouts_gen.c). */

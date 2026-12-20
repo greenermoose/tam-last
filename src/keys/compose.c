@@ -1,90 +1,53 @@
-/* Dead-key and Compose sequence state machine.
+/* Dead-key and Compose sequences, matched by libtam-keymap.
  *
- * Uses the compiled-in tl_compose_rules[] table generated from
- * layouts/compose. Both dead keys (starting with TL_KEY_DEAD_BIT | id)
- * and Compose sequences (starting with TL_COMPOSE_START) share this
- * single prefix-matching state machine. */
+ * The rules live in libtam (tam_compose(3)). This file only translates our
+ * layout symbols, a Unicode codepoint or TL_KEY_DEAD_BIT | id, to keysyms. */
 #include "tam-last/keys.h"
 
-#include <string.h>
+static tam_keysym_t keysym(uint32_t sym)
+{
+	static const tam_keysym_t dead[TL_DEAD_COUNT] = {
+		[0] = TAM_KEYSYM_Multi_key, /* TL_COMPOSE_START */
+		[TL_DEAD_ACUTE] = TAM_KEYSYM_dead_acute,
+		[TL_DEAD_GRAVE] = TAM_KEYSYM_dead_grave,
+		[TL_DEAD_CIRCUMFLEX] = TAM_KEYSYM_dead_circumflex,
+		[TL_DEAD_TILDE] = TAM_KEYSYM_dead_tilde,
+		[TL_DEAD_DIAERESIS] = TAM_KEYSYM_dead_diaeresis,
+		[TL_DEAD_CEDILLA] = TAM_KEYSYM_dead_cedilla,
+		[TL_DEAD_RING] = TAM_KEYSYM_dead_abovering,
+	};
+	if (sym == 0)
+		return TAM_KEYSYM_NO_SYMBOL;
+	if ((sym & TL_KEY_DEAD_BIT) != 0) {
+		uint32_t id = sym & ~TL_KEY_DEAD_BIT;
+		return id < TL_DEAD_COUNT ? dead[id] : TAM_KEYSYM_NO_SYMBOL;
+	}
+	return 0x01000000u | sym; /* the keysym form of any codepoint */
+}
 
 void tl_compose_init(struct tl_compose *c)
 {
-	memset(c, 0, sizeof(*c));
+	tam_compose_init(&c->state);
 }
 
 void tl_compose_reset(struct tl_compose *c)
 {
-	c->len = 0;
-	c->active = false;
+	tam_compose_reset(&c->state);
 }
 
 bool tl_compose_active(const struct tl_compose *c)
 {
-	return c->active;
-}
-
-static bool rule_matches_prefix(const struct tl_compose_rule *r,
-	const uint32_t *seq, uint8_t len)
-{
-	if (r->len < len)
-		return false;
-	for (uint8_t i = 0; i < len; i++) {
-		if (r->seq[i] != seq[i])
-			return false;
-	}
-	return true;
+	return tam_compose_active(&c->state);
 }
 
 enum tl_compose_status tl_compose_feed(struct tl_compose *c, uint32_t sym,
 	uint32_t *out_cp)
 {
-	if (out_cp != NULL)
-		*out_cp = 0;
-	if (sym == 0)
-		return c->active ? TL_COMPOSE_PENDING : TL_COMPOSE_IDLE;
-
-	if (!c->active) {
-		if ((sym & TL_KEY_DEAD_BIT) == 0)
-			return TL_COMPOSE_IDLE;
-		c->seq[0] = sym;
-		c->len = 1;
-		c->active = true;
-		return TL_COMPOSE_PENDING;
+	switch (tam_compose_feed(&c->state, keysym(sym), out_cp)) {
+	case TAM_COMPOSE_PENDING: return TL_COMPOSE_PENDING;
+	case TAM_COMPOSE_COMPLETED: return TL_COMPOSE_DONE;
+	case TAM_COMPOSE_CANCELLED: return TL_COMPOSE_CANCELLED;
+	case TAM_COMPOSE_IDLE: break;
 	}
-
-	/* Pressing Compose again restarts a fresh Compose sequence. */
-	if (sym == TL_COMPOSE_START) {
-		c->seq[0] = TL_COMPOSE_START;
-		c->len = 1;
-		c->active = true;
-		return TL_COMPOSE_PENDING;
-	}
-
-	if (c->len >= TL_COMPOSE_MAX) {
-		tl_compose_reset(c);
-		return TL_COMPOSE_CANCELLED;
-	}
-
-	c->seq[c->len++] = sym;
-
-	bool has_prefix = false;
-	for (size_t i = 0; i < tl_compose_rule_count_val; i++) {
-		const struct tl_compose_rule *r = &tl_compose_rules[i];
-		if (!rule_matches_prefix(r, c->seq, c->len))
-			continue;
-		if (r->len == c->len) {
-			if (out_cp != NULL)
-				*out_cp = r->result;
-			tl_compose_reset(c);
-			return TL_COMPOSE_DONE;
-		}
-		has_prefix = true;
-	}
-
-	if (has_prefix)
-		return TL_COMPOSE_PENDING;
-
-	tl_compose_reset(c);
-	return TL_COMPOSE_CANCELLED;
+	return TL_COMPOSE_IDLE;
 }

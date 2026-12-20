@@ -39,7 +39,8 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 	-Iinclude -I$(LIBTAM_PREFIX)/include \
 	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
 LIBTAM := $(LIBTAM_PREFIX)/lib/libtam.a
-LDLIBS = $(LIBTAM) -lm
+LIBTAM_KEYMAP := $(LIBTAM_PREFIX)/lib/libtam-keymap.a
+LDLIBS = $(LIBTAM_KEYMAP) $(LIBTAM) -lm
 
 # Compiled-in keyboard layouts (us first so 'include us' resolves) and compose.
 LAYOUT_SRCS = layouts/us.layout layouts/us-intl.layout layouts/dvorak.layout \
@@ -82,7 +83,7 @@ $(B)/keys/layouts_gen.o: $(B)/layouts_gen.c include/tam-last/keys.h include/tam-
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/tam-last: $(B)/main.o $(CORE_OBJS) $(LIBTAM)
+$(B)/tam-last: $(B)/main.o $(CORE_OBJS) $(LIBTAM_KEYMAP) $(LIBTAM)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/main.o $(CORE_OBJS) $(LDLIBS)
 
 $(B)/%.o: src/%.c
@@ -92,7 +93,7 @@ $(B)/%.o: src/%.c
 # main.c, term.c, and render.c report the version, so rebuild them when VERSION changes.
 $(B)/main.o $(B)/term.o $(B)/render.o: VERSION
 
-$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM) tests/check.h
+$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM_KEYMAP) $(LIBTAM) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Itests $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LDLIBS)
 
