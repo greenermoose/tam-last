@@ -69,14 +69,6 @@ struct tl_layout {
 	uint32_t map[TL_KEY_COUNT][4];
 };
 
-#define TL_COMPOSE_MAX 4
-
-struct tl_compose_rule {
-	uint8_t len;
-	uint32_t seq[TL_COMPOSE_MAX];
-	uint32_t result;
-};
-
 enum tl_compose_status {
 	TL_COMPOSE_IDLE = 0,
 	TL_COMPOSE_PENDING,
@@ -88,11 +80,9 @@ struct tl_compose {
 	struct tam_compose state;
 };
 
-/* Generated layout and compose tables (build/layouts_gen.c). */
+/* Generated layout tables (build/layouts_gen.c). */
 extern const struct tl_layout tl_layouts[];
 extern const size_t tl_layout_count_val;
-extern const struct tl_compose_rule tl_compose_rules[];
-extern const size_t tl_compose_rule_count_val;
 
 struct tl_kbd {
 	uint8_t down[TL_KEY_COUNT / 8];

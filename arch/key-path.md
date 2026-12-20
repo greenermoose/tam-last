@@ -164,21 +164,21 @@ and not at all when nothing changed.
 
 ## Compose ownership
 
-Design proposal, 2026-12-19.
-
 The terminal decides how keystrokes reach the foreground program.
 Arrow keys in application mode, Ctrl combinations, Alt prefixes and
 terminal shortcuts depend on terminal state. A desktop input method
 cannot infer those choices from the focused window.
 
-The terminal also needs local composition when it receives raw keys.
-Its `tl_compose_feed` and `layouts/compose` predate the equivalent Ta
-code. Both tables matched on 2026-12-19. Move the shared character
-calculation to libtam-keymap behind the existing terminal API. Keep
-terminal modes, cancellation, repeat and pseudoterminal writes here.
+The terminal also composes locally when it receives raw keys, so it
+works without a desktop input method. The rules and the matcher are in
+libtam-keymap (`tam_compose(3)`). `src/keys/compose.c` is an adapter
+from layout symbols to keysyms. Terminal modes, cancellation, repeat and
+pseudoterminal writes stay here.
 
-Compare bytes at the pseudoterminal. Compose, apostrophe, e must write
-C3 A9 once in UTF-8. Escape must cancel a pending sequence according to
-the terminal's existing behavior. Check arrow keys, Ctrl+C and Alt
-sequences before and after the change. Preserve standalone operation
-without a desktop input method.
+Escape cancels a pending sequence and is not sent. Enter ends it and is
+sent. A letter that no rule accepts is dropped with the sequence. Focus
+loss, input-method text and a paste also reset it.
+
+Known gap: keys without a character, such as arrows, Tab, Backspace and
+function keys, reach the program but leave the sequence pending.
+`tests/test_session_keys.c` checks the bytes queued for the program.

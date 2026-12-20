@@ -1,6 +1,6 @@
 LAYOUTS
 
-Compact keyboard layout definitions and compose rules for tam-last,
+Compact keyboard layout definitions for tam-last,
 compiled at build time into C tables by tools/gen-layouts.c.
 
 FORMAT (.layout)
@@ -28,12 +28,6 @@ FORMAT (.layout)
                         dead_cedilla, dead_ring)
     <char>              any single UTF-8 character
 
-FORMAT (compose)
+COMPOSE RULES
 
-  One rule per line:
-    <sym1> <sym2> [<sym3> [<sym4>]] -> <result>
-
-  Dead-key rules begin with dead_<name>. Multi-key Compose sequences
-  begin with the token 'compose' (triggered by KEY_COMPOSE). No rule
-  may be a prefix of another; gen-layouts rejects conflicts at build
-  time.
+  Dead-key and Compose sequences are in libtam, in layouts/compose.

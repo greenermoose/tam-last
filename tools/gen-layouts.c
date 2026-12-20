@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Build-time compiler for tam-last keyboard layouts and compose rules.
+/* Build-time compiler for tam-last keyboard layouts.
  *
  * Usage:
- *   gen-layouts -o OUT.c -c layouts/compose layouts/us.layout [...]
+ *   gen-layouts -o OUT.c layouts/us.layout [...]
  *
- * Zero dependencies beyond C17 libc. Validates evdev names, UTF-8 tokens,
- * and compose prefix conflicts at build time. */
+ * Zero dependencies beyond C17 libc. Validates evdev names and UTF-8 tokens
+ * at build time. */
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -17,7 +17,6 @@
 #include "tam-last/keys.h"
 
 #define MAX_LAYOUTS 32
-#define MAX_RULES   1024
 #define MAX_LINE    512
 
 struct key_entry {
@@ -106,9 +105,6 @@ struct parsed_layout {
 static struct parsed_layout layouts[MAX_LAYOUTS];
 static size_t layout_count = 0;
 
-static struct tl_compose_rule rules[MAX_RULES];
-static size_t rule_count = 0;
-
 static int lookup_evdev(const char *name, uint32_t *out)
 {
 	for (size_t i = 0; i < sizeof(evdev_table) / sizeof(evdev_table[0]); i++) {
@@ -167,7 +163,7 @@ static int decode_utf8_single(const char *tok, uint32_t *out)
 	return 0;
 }
 
-static int parse_token(const char *tok, bool allow_compose, uint32_t *out)
+static int parse_token(const char *tok, uint32_t *out)
 {
 	if (strcmp(tok, "none") == 0) {
 		*out = 0;
@@ -175,10 +171,6 @@ static int parse_token(const char *tok, bool allow_compose, uint32_t *out)
 	}
 	if (strcmp(tok, "space") == 0) {
 		*out = 0x20;
-		return 0;
-	}
-	if (allow_compose && strcmp(tok, "compose") == 0) {
-		*out = TL_COMPOSE_START;
 		return 0;
 	}
 	for (size_t i = 0; i < sizeof(dead_table) / sizeof(dead_table[0]); i++) {
@@ -325,7 +317,7 @@ static int parse_layout_file(const char *path)
 			}
 			uint32_t lvls[4] = { 0, 0, 0, 0 };
 			for (int i = 1; i < n; i++) {
-				if (parse_token(toks[i], false, &lvls[i - 1]) != 0) {
+				if (parse_token(toks[i], &lvls[i - 1]) != 0) {
 					fprintf(stderr,
 						"%s:%d: invalid token '%s'\n",
 						path, lineno, toks[i]);
@@ -348,115 +340,6 @@ static int parse_layout_file(const char *path)
 		return -1;
 	}
 	layout_count++;
-	return 0;
-}
-
-static int parse_compose_file(const char *path)
-{
-	FILE *f = fopen(path, "r");
-	if (f == NULL) {
-		perror(path);
-		return -1;
-	}
-	char line[MAX_LINE];
-	int lineno = 0;
-	while (fgets(line, sizeof(line), f) != NULL) {
-		lineno++;
-		char *toks[10];
-		int n = split_tokens(line, toks, 10);
-		if (n < 0) {
-			fprintf(stderr, "%s:%d: too many tokens\n", path, lineno);
-			fclose(f);
-			return -1;
-		}
-		if (n == 0)
-			continue;
-		int arrow = -1;
-		for (int i = 0; i < n; i++) {
-			if (strcmp(toks[i], "->") == 0) {
-				arrow = i;
-				break;
-			}
-		}
-		if (arrow < 2 || arrow > TL_COMPOSE_MAX || arrow != n - 2) {
-			fprintf(stderr,
-				"%s:%d: expected 2..%d symbols, '->', and 1 result\n",
-				path, lineno, TL_COMPOSE_MAX);
-			fclose(f);
-			return -1;
-		}
-		if (rule_count >= MAX_RULES) {
-			fprintf(stderr, "%s:%d: too many compose rules (max %d)\n",
-				path, lineno, MAX_RULES);
-			fclose(f);
-			return -1;
-		}
-		struct tl_compose_rule r;
-		memset(&r, 0, sizeof(r));
-		r.len = (uint8_t)arrow;
-		for (int i = 0; i < arrow; i++) {
-			if (parse_token(toks[i], i == 0, &r.seq[i]) != 0 ||
-			    r.seq[i] == 0) {
-				fprintf(stderr,
-					"%s:%d: invalid sequence token '%s'\n",
-					path, lineno, toks[i]);
-				fclose(f);
-				return -1;
-			}
-		}
-		if (parse_token(toks[arrow + 1], false, &r.result) != 0 ||
-		    r.result == 0 || (r.result & TL_KEY_DEAD_BIT) != 0) {
-			fprintf(stderr, "%s:%d: invalid result token '%s'\n",
-				path, lineno, toks[arrow + 1]);
-			fclose(f);
-			return -1;
-		}
-		rules[rule_count++] = r;
-	}
-	fclose(f);
-	return 0;
-}
-
-static int cmp_rules(const void *pa, const void *pb)
-{
-	const struct tl_compose_rule *a = pa;
-	const struct tl_compose_rule *b = pb;
-	uint8_t m = a->len < b->len ? a->len : b->len;
-	for (uint8_t i = 0; i < m; i++) {
-		if (a->seq[i] < b->seq[i])
-			return -1;
-		if (a->seq[i] > b->seq[i])
-			return 1;
-	}
-	if (a->len < b->len)
-		return -1;
-	if (a->len > b->len)
-		return 1;
-	return 0;
-}
-
-static int validate_compose_rules(const char *path)
-{
-	qsort(rules, rule_count, sizeof(rules[0]), cmp_rules);
-	for (size_t i = 0; i + 1 < rule_count; i++) {
-		const struct tl_compose_rule *a = &rules[i];
-		const struct tl_compose_rule *b = &rules[i + 1];
-		uint8_t m = a->len < b->len ? a->len : b->len;
-		bool same = true;
-		for (uint8_t j = 0; j < m; j++) {
-			if (a->seq[j] != b->seq[j]) {
-				same = false;
-				break;
-			}
-		}
-		if (same) {
-			fprintf(stderr,
-				"%s: duplicate or prefix-conflicting compose rule "
-				"(first=0x%08x second=0x%08x)\n",
-				path, a->seq[0], a->seq[1]);
-			return -1;
-		}
-	}
 	return 0;
 }
 
@@ -486,18 +369,8 @@ static int emit_c(const char *out_path)
 		}
 		fputs("\t\t},\n\t},\n", f);
 	}
-	fprintf(f, "};\nconst size_t tl_layout_count_val = %zu;\n\n",
+	fprintf(f, "};\nconst size_t tl_layout_count_val = %zu;\n",
 		layout_count);
-
-	fputs("const struct tl_compose_rule tl_compose_rules[] = {\n", f);
-	for (size_t i = 0; i < rule_count; i++) {
-		const struct tl_compose_rule *r = &rules[i];
-		fprintf(f, "\t{ %u, { 0x%xu, 0x%xu, 0x%xu, 0x%xu }, 0x%xu },\n",
-			(unsigned)r->len, r->seq[0], r->seq[1],
-			r->seq[2], r->seq[3], r->result);
-	}
-	fprintf(f, "};\nconst size_t tl_compose_rule_count_val = %zu;\n",
-		rule_count);
 
 	if (fclose(f) != 0) {
 		perror(out_path);
@@ -509,15 +382,12 @@ static int emit_c(const char *out_path)
 int main(int argc, char **argv)
 {
 	const char *out_path = NULL;
-	const char *compose_path = NULL;
 	const char *layout_paths[MAX_LAYOUTS];
 	size_t npaths = 0;
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
 			out_path = argv[++i];
-		} else if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) {
-			compose_path = argv[++i];
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "gen-layouts: unknown option %s\n",
 				argv[i]);
@@ -530,9 +400,9 @@ int main(int argc, char **argv)
 			layout_paths[npaths++] = argv[i];
 		}
 	}
-	if (out_path == NULL || compose_path == NULL || npaths == 0) {
+	if (out_path == NULL || npaths == 0) {
 		fprintf(stderr,
-			"usage: gen-layouts -o OUT.c -c COMPOSE LAYOUT...\n");
+			"usage: gen-layouts -o OUT.c LAYOUT...\n");
 		return 2;
 	}
 
@@ -540,10 +410,6 @@ int main(int argc, char **argv)
 		if (parse_layout_file(layout_paths[i]) != 0)
 			return 1;
 	}
-	if (parse_compose_file(compose_path) != 0)
-		return 1;
-	if (validate_compose_rules(compose_path) != 0)
-		return 1;
 	if (emit_c(out_path) != 0)
 		return 1;
 	return 0;

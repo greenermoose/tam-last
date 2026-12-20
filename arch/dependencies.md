@@ -22,7 +22,9 @@ NEEDED.
 - **libtam** (static, `$(LIBTAM_PREFIX)/lib/libtam.a`)
   - **Why:** `tam_uni`: UTF-8 decoding and character widths. The tests
     also use `tam_key` for the round trip. From 0.0.5, `tam_ini` for the
-    configuration file and `tam_path` for its location.
+    configuration file and `tam_path` for its location. From 0.3.15,
+    `libtam-keymap.a` (libtam 0.31.0 or later) matches Compose and
+    dead-key sequences.
   - **Planned exit:** none; it is the goal.
 
 ## Build-time only

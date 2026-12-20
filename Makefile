@@ -42,11 +42,10 @@ LIBTAM := $(LIBTAM_PREFIX)/lib/libtam.a
 LIBTAM_KEYMAP := $(LIBTAM_PREFIX)/lib/libtam-keymap.a
 LDLIBS = $(LIBTAM_KEYMAP) $(LIBTAM) -lm
 
-# Compiled-in keyboard layouts (us first so 'include us' resolves) and compose.
+# Compiled-in keyboard layouts (us first so 'include us' resolves).
 LAYOUT_SRCS = layouts/us.layout layouts/us-intl.layout layouts/dvorak.layout \
 	layouts/colemak.layout layouts/uk.layout layouts/de.layout \
 	layouts/fr.layout
-COMPOSE_SRC = layouts/compose
 
 # Everything but main.c, so the unit tests can link it.
 CORE_SRCS = src/wl/conn.c src/wl/proto.c src/window.c src/shm.c \
@@ -77,8 +76,8 @@ $(B)/gen-layouts: tools/gen-layouts.c include/tam-last/evdev.h include/tam-last/
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ tools/gen-layouts.c
 
-$(B)/layouts_gen.c: $(B)/gen-layouts $(LAYOUT_SRCS) $(COMPOSE_SRC)
-	$(B)/gen-layouts -o $@ -c $(COMPOSE_SRC) $(LAYOUT_SRCS)
+$(B)/layouts_gen.c: $(B)/gen-layouts $(LAYOUT_SRCS)
+	$(B)/gen-layouts -o $@ $(LAYOUT_SRCS)
 
 $(B)/keys/layouts_gen.o: $(B)/layouts_gen.c include/tam-last/keys.h include/tam-last/evdev.h
 	@mkdir -p $(@D)

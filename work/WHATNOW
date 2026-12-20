@@ -3,10 +3,14 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-19, with W33
+Updated: 2026-12-19, with W34
 
 
 STATE
+
+  0.3.17 on dev (W34): Compose and dead keys use libtam-keymap (libtam
+  0.31.1). Enter ends a pending sequence; arrows, Tab and Backspace still
+  leave it pending. See arch/key-path.md.
 
   W33 on dev. Separate terminal encoding from shared Compose rules in the
   design. See arch/key-path.md.
