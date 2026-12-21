@@ -45,6 +45,8 @@ enum tl_mouse_mode {
 #define TL_SB_RING_CAP 128
 #define TL_KITTY_KBD_STACK_MAX 16
 #define TL_TITLE_MAX 512
+#define TL_FOOTER_LEFT_MAX 512
+#define TL_FOOTER_RIGHT_MAX 128
 #define TL_CWD_MAX 4096
 #define TL_LINK_MAX 256
 #define TL_LINK_URI_MAX 2048
@@ -224,6 +226,12 @@ struct tl_term {
 	enum tl_progress_state progress_state;
 	uint8_t progress_pct;
 	bool progress_dirty;
+	/* Footer row the program asked for (OSC 7777;footer, 0.3.21): drawn
+	 * below the grid, outside it, so output never covers it. */
+	bool footer_on;
+	bool footer_dirty;
+	char footer_right[TL_FOOTER_RIGHT_MAX];
+	char footer_left[TL_FOOTER_LEFT_MAX];
 	bool dirty;
 	bool full_dirty;
 	bool cleared;

@@ -115,6 +115,45 @@ int main(int argc, char **argv)
 		free(bpx);
 	}
 
+	/* Footer row (OSC 7777): right text at the right edge, left clipped
+	 * to leave two cells before it, and a right text too wide is left out. */
+	{
+		CHECK(tl_render_text_cols("abc") == 3);
+		CHECK(tl_render_text_cols("a\xc2\xb7" "b") == 3);
+		CHECK(tl_render_text_cols("\xe4\xb8\xad") == 2);
+		CHECK(tl_render_text_cols(NULL) == 0);
+		int cols = 12;
+		int fw = cols * font.cell_w, fh = font.cell_h;
+		uint32_t *fpx = calloc((size_t)fw * (size_t)fh, sizeof(*fpx));
+		CHECK(fpx != NULL);
+		tl_render_footer(&font, &pal, fpx, fw, fh, 0, 0, cols,
+			"AAAAAAAAAAAA", "AA");
+		/* Cells 8 and 9 are the gap: background only. */
+		bool gap_clear = true, right_inked = false, left_inked = false;
+		for (int y = 0; y < fh; y++) {
+			for (int x = 8 * font.cell_w; x < 10 * font.cell_w; x++)
+				if (fpx[y * fw + x] != pal.index[8])
+					gap_clear = false;
+			for (int x = 10 * font.cell_w; x < fw; x++)
+				if (fpx[y * fw + x] != pal.index[8])
+					right_inked = true;
+			for (int x = 0; x < 8 * font.cell_w; x++)
+				if (fpx[y * fw + x] != pal.index[8])
+					left_inked = true;
+		}
+		CHECK(gap_clear && right_inked && left_inked);
+		/* A right text wider than the row is dropped; left uses all. */
+		tl_render_footer(&font, &pal, fpx, fw, fh, 0, 0, cols,
+			"AAAAAAAAAAAA", "AAAAAAAAAAAAAAAA");
+		bool last_inked = false;
+		for (int y = 0; y < fh; y++)
+			for (int x = 11 * font.cell_w; x < fw; x++)
+				if (fpx[y * fw + x] != pal.index[8])
+					last_inked = true;
+		CHECK(last_inked);
+		free(fpx);
+	}
+
 	/* IME preedit overlay rendering: underline, selection highlight, bar/hidden cursor. */
 	{
 		struct tl_term pt;

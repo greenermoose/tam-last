@@ -1,0 +1,40 @@
+W38 FOOTER ROW
+
+Date: 2026-12-21
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+Commits: the 0.3.21 commit with this record
+
+GUIDANCE
+
+  Fred: "Build both options 1 and 3. When tam-clam detects it is running
+  in tam-last, it uses the footer tam-last provides." Option 3 is a
+  footer row that tam-last draws for tam-clam's key hints.
+
+DONE
+
+  0.3.21: a program asks for a footer row with OSC 7777;footer;RIGHT;LEFT
+  (RIGHT right-aligned, LEFT may hold ';'; no text removes it). tam-last
+  advertises it with TAM_LAST_FOOTER=1 in the child's environment. While
+  set, layout() reserves the bottom row below the grid, as --keys does,
+  and the grid and the program's window size are one row smaller; the
+  row is drawn by tl_render_footer. Control bytes are dropped, repeating
+  the same footer is not a change, and RIS leaves it to the program.
+
+  Tests: test_vt (parse, sanitize, no-op repeat, removal), test_render
+  (right alignment, gap, clipping), and a headless check that a program
+  loses one row with a footer and gets it back without one. make test
+  passes; the headless check passed 12 runs in a row.
+
+FAILED
+
+  The new headless case first raced tam-pane's tiling resize (one run in
+  three); it now waits for the window to leave its 24x80 start. The
+  render test first used glyphs the fixture font lacks and a freed font.
+
+HANDOFF
+
+  Fred's windows run standalone tam-last processes (no --server), so
+  each new window starts the installed build; open windows keep theirs.
+  A tam-last --server keeps its code until restarted, which closes its
+  windows.

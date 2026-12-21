@@ -60,6 +60,8 @@ static void child(const char *slave, char *const argv[], const char *shell,
 	setup_term_env(term_name);
 	setenv("COLORTERM", "truecolor", 1);
 	setenv("TERM_PROGRAM", "tam-last", 1);
+	/* Programs may ask for a footer row with OSC 7777 (src/osc.c). */
+	setenv("TAM_LAST_FOOTER", "1", 1);
 	unsetenv("COLUMNS");
 	unsetenv("LINES");
 	if (argv != NULL)

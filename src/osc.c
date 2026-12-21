@@ -554,6 +554,42 @@ static size_t append_sanitized(char *dst, size_t cap, size_t cur,
 	return w;
 }
 
+/* tam-last's own sequence, OSC 7777: footer;<right>;<left>, both texts
+ * optional. The
+ * program (tam-clam) asks for a footer row below the grid, with <right>
+ * aligned right and <left> filling the rest; <left> may hold ';'. With
+ * no text the footer goes away. Programs learn that tam-last supports it
+ * from TAM_LAST_FOOTER=1 in their environment. */
+static void osc_footer(struct tl_term *t, const char *s, size_t len)
+{
+	static const char key[] = "footer";
+	size_t kl = sizeof(key) - 1;
+	if (len < kl || memcmp(s, key, kl) != 0 || (len > kl && s[kl] != ';'))
+		return;
+	char right[TL_FOOTER_RIGHT_MAX];
+	char left[TL_FOOTER_LEFT_MAX];
+	right[0] = left[0] = '\0';
+	if (len > kl) {
+		const char *p = s + kl + 1;
+		size_t pl = len - kl - 1;
+		const char *semi = memchr(p, ';', pl);
+		size_t rl = semi != NULL ? (size_t)(semi - p) : pl;
+		(void)append_sanitized(right, sizeof(right), 0, p, rl, false);
+		if (semi != NULL)
+			(void)append_sanitized(left, sizeof(left), 0, semi + 1,
+				pl - rl - 1, false);
+	}
+	bool on = right[0] != '\0' || left[0] != '\0';
+	if (on == t->footer_on && strcmp(right, t->footer_right) == 0 &&
+	    strcmp(left, t->footer_left) == 0)
+		return;
+	t->footer_on = on;
+	memcpy(t->footer_right, right, sizeof(right));
+	memcpy(t->footer_left, left, sizeof(left));
+	t->footer_dirty = true;
+	t->dirty = true;
+}
+
 static void osc_notify_777(struct tl_term *t, const char *s, size_t len)
 {
 	/* Format: notify;<title>;<body> */
@@ -821,6 +857,10 @@ void tl_term_osc(struct tl_term *t, const char *data, size_t len, bool st)
 	case 777:
 		if (semi != NULL)
 			osc_notify_777(t, rest, rest_len);
+		break;
+	case 7777:
+		if (semi != NULL)
+			osc_footer(t, rest, rest_len);
 		break;
 	default:
 		break;

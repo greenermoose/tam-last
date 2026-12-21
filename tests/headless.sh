@@ -24,11 +24,36 @@ trap cleanup EXIT
 
 mkdir -p "$dir/sub"
 
+# A program asks for a footer row (OSC 7777) and gets one row less; with
+# the footer cleared, the row comes back. Waits poll the program's own
+# terminal size, bounded, as the checks below do.
+cat >"$dir/footer.sh" <<'EOF2'
+#!/bin/sh
+out=$1
+printf '%s\n' "${TAM_LAST_FOOTER:-unset}" > "$out.env"
+# A new window opens at the default 24x80 and tam-pane then tiles it
+# larger; measure only once that resize has landed.
+i=0
+while [ "$(stty size)" = "24 80" ] && [ "$i" -lt 150 ]; do sleep 0.02; i=$((i + 1)); done
+before=$(stty size)
+printf '%s\n' "$before" > "$out.0"
+printf '\033]7777;footer;right;left\033\\'
+i=0
+while [ "$(stty size)" = "$before" ] && [ "$i" -lt 100 ]; do sleep 0.02; i=$((i + 1)); done
+stty size > "$out.1"
+printf '\033]7777;footer\033\\'
+i=0
+while [ "$(stty size)" != "$before" ] && [ "$i" -lt 100 ]; do sleep 0.02; i=$((i + 1)); done
+stty size > "$out.2"
+EOF2
+chmod +x "$dir/footer.sh"
+
 # Run standalone + server/client inside one headless tam-pane session.
 cat >"$dir/run.sh" <<EOF
 #!/bin/sh
 "$last" -e sh -c 'printf hello; sleep 1; exit 3'
 echo \$? > "$dir/status_standalone"
+"$last" -e "$dir/footer.sh" "$dir/footer"
 
 "$last" --server --socket "$dir/srv.sock" &
 srv_pid=\$!
@@ -59,7 +84,7 @@ echo \$? > "$dir/status_early_close"
 "$last" --client --socket "$dir/srv.sock" -e sleep 30 &
 c2=\$!
 i=0
-while [ "\$(grep -c 'window mapped: tam-last' "$dir/log")" -lt 5 ] &&
+while [ "\$(grep -c 'window mapped: tam-last' "$dir/log")" -lt 6 ] &&
       [ "\$i" -lt 100 ]; do
 	sleep 0.05
 	i=\$((i + 1))
@@ -87,10 +112,10 @@ wait "$pid"
 
 fail=0
 mapped=$(grep -c 'window mapped: tam-last' "$dir/log" 2>/dev/null || echo 0)
-if [ "$mapped" -ge 5 ]; then
+if [ "$mapped" -ge 6 ]; then
 	echo "headless: windows mapped ($mapped): ok"
 else
-	echo "headless: windows mapped: FAILED (got $mapped, want >= 5)"
+	echo "headless: windows mapped: FAILED (got $mapped, want >= 6)"
 	fail=1
 fi
 status=$(cat "$dir/status_standalone" 2>/dev/null)
@@ -119,6 +144,16 @@ if [ "$hstatus" = 129 ]; then
 	echo "headless: exit status after a hangup: ok"
 else
 	echo "headless: exit status after a hangup: FAILED (got '${hstatus:-none}', want 129)"
+	fail=1
+fi
+fenv=$(cat "$dir/footer.env" 2>/dev/null)
+f0=$(cut -d' ' -f1 "$dir/footer.0" 2>/dev/null)
+f1=$(cut -d' ' -f1 "$dir/footer.1" 2>/dev/null)
+f2=$(cut -d' ' -f1 "$dir/footer.2" 2>/dev/null)
+if [ "$fenv" = 1 ] && [ -n "$f0" ] && [ "$f1" = $((f0 - 1)) ] && [ "$f2" = "$f0" ]; then
+	echo "headless: footer row reserved and released: ok"
+else
+	echo "headless: footer row: FAILED (env='${fenv:-none}', rows ${f0:-?} -> ${f1:-?} -> ${f2:-?})"
 	fail=1
 fi
 cpwd=$(cat "$dir/client_pwd" 2>/dev/null)

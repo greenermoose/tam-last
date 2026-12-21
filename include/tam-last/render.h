@@ -33,6 +33,15 @@ void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
 	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
 	const char *text);
 
+/* Draw the program's footer row (OSC 7777) at grid row y_row: right
+ * aligned right, left clipped to the space before it. */
+void tl_render_footer(struct tl_font *f, const struct tl_palette *pal,
+	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
+	const char *left, const char *right);
+
+/* Width of UTF-8 text in cells, as the bars draw it. */
+int tl_render_text_cols(const char *text);
+
 /* Draw (or clear) the subtle OSC 9;4 progress strip along the top edge.
  * Returns the pixel height of the strip touched (0 if height <= 0). */
 int tl_render_progress(const struct tl_term *t, const struct tl_font *f,

@@ -256,23 +256,16 @@ void tl_render_urls(const struct tl_term *t, struct tl_font *f,
 	}
 }
 
-void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
-	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
+/* Draw text from cell x on the row at py0, stopping before cell end. */
+static void bar_text(struct tl_font *f, uint32_t fg, uint32_t *pixels,
+	int width, int height, int pad, int py0, int x, int end,
 	const char *text)
 {
-	int cw = f->cell_w, ch = f->cell_h;
-	int py0 = pad + y_row * ch;
-	if (cols <= 0 || py0 >= height || py0 + ch <= 0)
-		return;
-	uint32_t bg = pal->index[8];
-	uint32_t fg = pal->index[15];
-	rect(pixels, width, height, 0, py0, width, ch, bg);
 	if (text == NULL)
 		return;
 	size_t len = strlen(text);
 	size_t pos = 0;
-	int x = 0;
-	while (pos < len && x < cols) {
+	while (pos < len && x < end) {
 		uint32_t cp = utf8_next(text, len, &pos);
 		int w = tam_uni_width(cp);
 		if (w < 0)
@@ -280,13 +273,63 @@ void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
 		if (w == 0)
 			continue;
 		int span = w > 1 ? 2 : 1;
-		if (x + span > cols)
+		if (x + span > end)
 			break;
 		if (cp > ' ')
 			draw_glyph(f, cp, span, TL_STYLE_REGULAR, fg, pixels,
-				width, height, pad + x * cw, py0);
+				width, height, pad + x * f->cell_w, py0);
 		x += span;
 	}
+}
+
+int tl_render_text_cols(const char *text)
+{
+	if (text == NULL)
+		return 0;
+	size_t len = strlen(text);
+	size_t pos = 0;
+	int x = 0;
+	while (pos < len) {
+		int w = tam_uni_width(utf8_next(text, len, &pos));
+		if (w < 0)
+			w = 1;
+		x += w > 1 ? 2 : w;
+	}
+	return x;
+}
+
+void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
+	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
+	const char *text)
+{
+	int ch = f->cell_h;
+	int py0 = pad + y_row * ch;
+	if (cols <= 0 || py0 >= height || py0 + ch <= 0)
+		return;
+	rect(pixels, width, height, 0, py0, width, ch, pal->index[8]);
+	bar_text(f, pal->index[15], pixels, width, height, pad, py0, 0, cols,
+		text);
+}
+
+void tl_render_footer(struct tl_font *f, const struct tl_palette *pal,
+	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
+	const char *left, const char *right)
+{
+	int ch = f->cell_h;
+	int py0 = pad + y_row * ch;
+	if (cols <= 0 || py0 >= height || py0 + ch <= 0)
+		return;
+	rect(pixels, width, height, 0, py0, width, ch, pal->index[8]);
+	int rw = tl_render_text_cols(right);
+	if (rw > cols)
+		rw = 0;
+	int left_end = rw > 0 ? cols - rw - 2 : cols;
+	if (left_end > 0)
+		bar_text(f, pal->index[15], pixels, width, height, pad, py0,
+			0, left_end, left);
+	if (rw > 0)
+		bar_text(f, pal->index[15], pixels, width, height, pad, py0,
+			cols - rw, cols, right);
 }
 
 static uint32_t utf8_next(const char *s, size_t len, size_t *pos)

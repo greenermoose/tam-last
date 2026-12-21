@@ -48,6 +48,10 @@ WHAT IT DOES
     erasing, inserting and deleting characters and lines, 16, 256 and
     direct colors, bold, underline, inverse, and answers to cursor and
     device queries. Wide characters take two cells.
+  - A footer row a program can ask for: OSC 7777;footer;RIGHT;LEFT, with
+    TAM_LAST_FOOTER=1 in the program's environment to say tam-last has
+    it. It sits below the grid, so output never covers it. tam-clam puts
+    its key hints there.
 
   Full-screen programs (vim, htop, yazi), scrollback, the clipboard and
   the kitty keyboard protocol come next; see ROADMAP.md.

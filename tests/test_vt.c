@@ -745,6 +745,32 @@ int main(void)
 	feed("\033c");
 	CHECK(t.progress_state == TL_PROGRESS_NONE && t.progress_pct == 0);
 
+	/* OSC 7777 footer (0.3.21): right text, then left text that may hold
+	 * ';'; control bytes dropped; an empty footer removes it; repeating
+	 * the same text is not a change; RIS leaves it to the program. */
+	CHECK(!t.footer_on);
+	feed("\033]7777;footer;tam-clam 0.4.14;Tab complete; Ctrl+G keys\033\\");
+	CHECK(t.footer_on && t.footer_dirty);
+	CHECK(strcmp(t.footer_right, "tam-clam 0.4.14") == 0);
+	CHECK(strcmp(t.footer_left, "Tab complete; Ctrl+G keys") == 0);
+	t.footer_dirty = false;
+	feed("\033]7777;footer;tam-clam 0.4.14;Tab complete; Ctrl+G keys\007");
+	CHECK(!t.footer_dirty);
+	feed("\033]7777;footer;v;a\tb\033\\");
+	CHECK(t.footer_dirty && strcmp(t.footer_left, "ab") == 0);
+	t.footer_dirty = false;
+	feed("\033c");
+	CHECK(t.footer_on && !t.footer_dirty);
+	feed("\033]7777;footers;x;y\033\\");
+	feed("\033]7777;other;x\033\\");
+	CHECK(t.footer_on && strcmp(t.footer_right, "v") == 0);
+	feed("\033]7777;footer\033\\");
+	CHECK(!t.footer_on && t.footer_dirty);
+	CHECK(t.footer_right[0] == '\0' && t.footer_left[0] == '\0');
+	t.footer_dirty = false;
+	feed("\033]7777;footer;;\033\\");
+	CHECK(!t.footer_on && !t.footer_dirty);
+
 	/* Scrollback + visible screen text dump and O_EXCL file save (0.3.1). */
 	{
 		struct tl_term dt;

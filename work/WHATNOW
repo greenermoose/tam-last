@@ -3,10 +3,14 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-20, with W37
+Updated: 2026-12-21, with W38
 
 
 STATE
+
+  0.3.21 on dev (W38): footer row for programs (OSC 7777), used by
+  tam-clam 0.4.14 for key hints. Development build installed in
+  ~/.local/bin; new windows use it, open windows keep their build.
 
   Forced close can leave a zombie under the persistent server.
   Track this separately from the exit status fix.

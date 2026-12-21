@@ -106,6 +106,8 @@ struct tl_session {
 	char osc52_target[16];
 	bool keys_mode;
 	int keys_bar_rows;
+	int footer_rows;
+	bool buf_footer_dirty[2];
 	char keys_lines[TL_KEYS_BAR_ROWS][512];
 	int keys_count;
 	bool buf_bar_dirty[2];
@@ -326,6 +328,8 @@ static void update_ime_cursor_rect(struct tl_session *a)
 	tl_window_set_cursor_rect(&a->win, lx, ly, lw, lh);
 }
 
+static void layout(struct tl_session *a);
+
 static void draw(struct tl_session *a, bool force)
 {
 	if (!a->win.configured)
@@ -337,6 +341,12 @@ static void draw(struct tl_session *a, bool force)
 	if (tl_window_frame_pending(&a->win) && !force) {
 		a->need_draw = true;
 		return;
+	}
+	if (a->term.footer_dirty) {
+		a->term.footer_dirty = false;
+		a->buf_footer_dirty[0] = a->buf_footer_dirty[1] = true;
+		if (a->term.footer_on != (a->footer_rows > 0))
+			layout(a);
 	}
 	sync_dirty(a);
 	struct tl_buffer *b = tl_window_buffer(&a->win, a->width, a->height);
@@ -443,6 +453,14 @@ static void draw(struct tl_session *a, bool force)
 		a->buf_bar_dirty[idx] = false;
 		bar_drawn = true;
 	}
+	bool footer_drawn = false;
+	if (a->footer_rows > 0 && (full || a->buf_footer_dirty[idx])) {
+		tl_render_footer(a->font, &a->term.pal, term_px, b->width,
+			term_h, a->pad, a->term.rows + a->keys_bar_rows,
+			a->term.cols, a->term.footer_left, a->term.footer_right);
+		a->buf_footer_dirty[idx] = false;
+		footer_drawn = true;
+	}
 
 	struct tl_rect rects[64];
 	size_t nrects = 0;
@@ -476,6 +494,18 @@ static void draw(struct tl_session *a, bool force)
 				rects[nrects++] = (struct tl_rect){
 					0, hh + a->pad + a->term.rows * ch,
 					a->width, a->keys_bar_rows * ch
+				};
+			}
+		}
+		if (footer_drawn && !overflow) {
+			if (nrects == sizeof(rects) / sizeof(rects[0])) {
+				nrects = 0;
+				overflow = true;
+			} else {
+				rects[nrects++] = (struct tl_rect){
+					0, hh + a->pad + (a->term.rows +
+						a->keys_bar_rows) * ch,
+					a->width, ch
 				};
 			}
 		}
@@ -607,7 +637,15 @@ static void layout(struct tl_session *a)
 			bar_rows = TL_KEYS_BAR_ROWS;
 	}
 	a->keys_bar_rows = bar_rows;
-	int rows = total_rows - bar_rows;
+	/* The program's footer takes the bottom row while it keeps at least
+	 * two rows for the grid. */
+	int footer_rows = (a->term.footer_on && total_rows - bar_rows >= 3) ?
+		1 : 0;
+	if (footer_rows != a->footer_rows) {
+		a->footer_rows = footer_rows;
+		a->buf_full[0] = a->buf_full[1] = true;
+	}
+	int rows = total_rows - bar_rows - footer_rows;
 	if (cols < 1)
 		cols = 1;
 	if (rows < 1)
@@ -622,7 +660,7 @@ static void on_configure(void *ud, int width, int height)
 {
 	struct tl_session *a = ud;
 	if (width <= 0 || height <= 0) {
-		int want_rows = a->term.rows +
+		int want_rows = a->term.rows + a->footer_rows +
 			(a->keys_mode ? TL_KEYS_BAR_ROWS : 0);
 		int pad_dev = to_device(a, a->pad_logical);
 		int hh = a->cfg.header ? tl_header_height(a->font, pad_dev) : 0;
