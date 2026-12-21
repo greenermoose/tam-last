@@ -11,7 +11,7 @@ STATE
   Forced close can leave a zombie under the persistent server.
   Track this separately from the exit status fix.
 
-  0.3.20 on dev (W36): the exit status of a window's program is no longer
+  0.3.20 in Tamlinux 0.8.9 (Test; W36): the exit status of a window's program is no longer
   lost (bugs/B2). Closing a window while its program runs now returns 129,
   not 0. test_ttf checks that Nerd Font icons come from the installed
   symbols font. Tested on Arch, Void glibc and Void musl.
@@ -29,7 +29,7 @@ STATE
   W33 on dev. Separate terminal encoding from shared Compose rules in the
   design. See arch/key-path.md.
 
-  0.3.14 in Tamlinux 0.8.8 (Test; W32): finds fonts in Alpine's folders.
+  0.3.14 was in Tamlinux 0.8.8 (Test; W32): finds fonts in Alpine's folders.
   Tamlinux 0.8.7 (Run) carries 0.3.13.
 
   W30 brought tam-last up to the tam-idol 1.8.1 standard on dev:
