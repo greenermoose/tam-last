@@ -45,4 +45,4 @@ IN THIS REPOSITORY
   PH05 / P05-tamlinux-terminal.md    1.0.0
   PH06 / P06-polish-and-embedding.md 1.1.x
   P07-selection-clear-persist.md     0.3.10 selection clear persist fix
-  P08-keyboard-input.md   Local Compose and committed strings (proposal)
+  P08-keyboard-input.md   Local Compose and committed strings (KB slices)

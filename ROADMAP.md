@@ -105,11 +105,15 @@ Recorded on 2026-11-28:
 | **1.1.0** | Server-mode per-window OOM/cgroup isolation (optional user scope, zero library deps) | Planned |
 | **1.1.1** | Headless VT + frame-snapshot boundary (`vt.c`/`term.c` extractable as a `libtam` module) | Planned |
 
-## Proposed keyboard work · [P08](plans/P08-keyboard-input.md)
+## Keyboard slices · [P08](plans/P08-keyboard-input.md)
 
-Check local Compose and native string commits against the same PTY
-fixture. Preserve terminal encoding and keep command-line expansion
-with the shell. No version assigned to this proposal.
+Treat inserted multiline text as a paste, then follow the session's keyboard
+layout. Say "Do the next work slice for tam-last" to continue.
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.22** | Treat inserted multiline text as a paste (KB05) | Planned |
+| **0.3.23** | Follow the session keyboard layout (KB19) | Planned |
 
 ## How a milestone is done
 

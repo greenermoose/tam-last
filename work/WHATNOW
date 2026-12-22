@@ -3,13 +3,14 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-21, with W39
+Updated: 2026-12-21, with W40
 
 
 STATE
 
-  W39. P08 separates terminal encoding from prompt expansion.
-  Keyboard work remains unscheduled.
+  W40 (documents only). Keyboard slices are in
+  plans/P08-keyboard-input.md.
+  KB05 is ready.
 
   0.3.21 on dev (W38): footer row for programs (OSC 7777), used by
   tam-clam 0.4.14 for key hints. Development build installed in
