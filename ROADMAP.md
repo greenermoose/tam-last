@@ -105,6 +105,12 @@ Recorded on 2026-11-28:
 | **1.1.0** | Server-mode per-window OOM/cgroup isolation (optional user scope, zero library deps) | Planned |
 | **1.1.1** | Headless VT + frame-snapshot boundary (`vt.c`/`term.c` extractable as a `libtam` module) | Planned |
 
+## Proposed keyboard work · [P08](plans/P08-keyboard-input.md)
+
+Check local Compose and native string commits against the same PTY
+fixture. Preserve terminal encoding and keep command-line expansion
+with the shell. No version assigned to this proposal.
+
 ## How a milestone is done
 
 A milestone is done when its acceptance checks in the phase plan pass and
