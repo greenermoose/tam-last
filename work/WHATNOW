@@ -3,10 +3,12 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-21, with W40
+Updated: 2026-12-22, with W41
 
 
 STATE
+
+  0.3.22 on dev (W41): finds the symbols font in Gentoo's folder.
 
   W40 (documents only). Keyboard slices are in
   plans/P08-keyboard-input.md.

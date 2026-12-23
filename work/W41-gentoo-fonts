@@ -1,0 +1,30 @@
+W41 FIND THE NERD FONT SYMBOLS IN GENTOO'S FOLDER
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.356
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  On Gentoo in a VM, every bar icon was an empty box. Fred: "yes, make
+  the icon fix and update the 0.8.10 pins".
+
+DONE
+
+  - 0.3.22: the fallback list also has
+    /usr/share/fonts/symbols-nerd-font/, where Gentoo's
+    media-fonts/symbols-nerd-font installs the font.
+  - tests/test_ttf.c looks for the font there too.
+
+VERIFIED
+
+  make test passes on Arch. With only Gentoo's font folders visible,
+  test_ttf fails twice with the old list and passes with the new one.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Not yet checked on an installed Gentoo system.

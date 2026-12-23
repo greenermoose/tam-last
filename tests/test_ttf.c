@@ -31,6 +31,7 @@ static void test_symbols_fallback(void)
 		"/usr/share/fonts/nerd-fonts/SymbolsNerdFontMono-Regular.ttf",
 		"/usr/share/fonts/NerdFonts/ttf/symbols/"
 			"SymbolsNerdFontMono-Regular.ttf",
+		"/usr/share/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.ttf",
 	};
 	const char *symbols = NULL;
 	for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++)

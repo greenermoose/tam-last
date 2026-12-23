@@ -43,6 +43,7 @@ static const char *const known_fallbacks[] = {
 	"/usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf",
 	"/usr/share/fonts/nerd-fonts/SymbolsNerdFontMono-Regular.ttf",
 	"/usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf",
+	"/usr/share/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSansSymbols-Regular.ttf",
 	"/usr/share/fonts/noto/NotoSans-Regular.ttf",
