@@ -115,42 +115,62 @@ int main(int argc, char **argv)
 		free(bpx);
 	}
 
-	/* Footer row (OSC 7777): right text at the right edge, left clipped
-	 * to leave two cells before it, and a right text too wide is left out. */
+	/* Footer bar (OSC 7777): dedicated bottom chrome strip matching the
+	 * header height/tint/focus dimming, 1px top border, right-aligned text
+	 * at the right edge, left clipped with ellipsis leaving two cells
+	 * before right, and a right text too wide left out. */
 	{
 		CHECK(tl_render_text_cols("abc") == 3);
 		CHECK(tl_render_text_cols("a\xc2\xb7" "b") == 3);
 		CHECK(tl_render_text_cols("\xe4\xb8\xad") == 2);
 		CHECK(tl_render_text_cols(NULL) == 0);
+		CHECK(tl_footer_height(NULL, pad) == 0);
+		int fh = tl_footer_height(&font, pad);
+		CHECK(fh == tl_header_height(&font, pad) && fh > font.cell_h);
 		int cols = 12;
-		int fw = cols * font.cell_w, fh = font.cell_h;
+		int text_x = pad > font.cell_w / 2 ? pad : font.cell_w / 2;
+		int fw = cols * font.cell_w + 2 * text_x;
 		uint32_t *fpx = calloc((size_t)fw * (size_t)fh, sizeof(*fpx));
 		CHECK(fpx != NULL);
-		tl_render_footer(&font, &pal, fpx, fw, fh, 0, 0, cols,
-			"AAAAAAAAAAAA", "AA");
-		/* Cells 8 and 9 are the gap: background only. */
+		tl_render_footer(&font, &pal, fpx, fw, fh, pad,
+			"AAAAAAAAAAAA", "AA", true);
+		uint32_t bg_focused = fpx[(fh - 1) * fw + 0];
+		CHECK(bg_focused != pal.bg);
+		CHECK(fpx[0 * fw + 0] == pal.index[8]); /* 1px top divider */
+		/* Cells 8 and 9 are the 2-cell gap: background only. */
 		bool gap_clear = true, right_inked = false, left_inked = false;
-		for (int y = 0; y < fh; y++) {
-			for (int x = 8 * font.cell_w; x < 10 * font.cell_w; x++)
-				if (fpx[y * fw + x] != pal.index[8])
+		for (int y = 1; y < fh; y++) {
+			for (int x = text_x + 8 * font.cell_w;
+			     x < text_x + 10 * font.cell_w; x++)
+				if (fpx[y * fw + x] != bg_focused)
 					gap_clear = false;
-			for (int x = 10 * font.cell_w; x < fw; x++)
-				if (fpx[y * fw + x] != pal.index[8])
+			for (int x = text_x + 10 * font.cell_w;
+			     x < fw - text_x; x++)
+				if (fpx[y * fw + x] != bg_focused)
 					right_inked = true;
-			for (int x = 0; x < 8 * font.cell_w; x++)
-				if (fpx[y * fw + x] != pal.index[8])
+			for (int x = text_x; x < text_x + 8 * font.cell_w; x++)
+				if (fpx[y * fw + x] != bg_focused)
 					left_inked = true;
 		}
 		CHECK(gap_clear && right_inked && left_inked);
-		/* A right text wider than the row is dropped; left uses all. */
-		tl_render_footer(&font, &pal, fpx, fw, fh, 0, 0, cols,
-			"AAAAAAAAAAAA", "AAAAAAAAAAAAAAAA");
+		/* Unfocused footer uses a distinct dimmed background. */
+		tl_render_footer(&font, &pal, fpx, fw, fh, pad,
+			"AAAAAAAAAAAA", "AA", false);
+		uint32_t bg_unfocused = fpx[(fh - 1) * fw + 0];
+		CHECK(bg_unfocused != pal.bg && bg_unfocused != bg_focused);
+		/* A right text wider than the bar is dropped; left uses all. */
+		tl_render_footer(&font, &pal, fpx, fw, fh, pad,
+			"AAAAAAAAAAAA", "AAAAAAAAAAAAAAAA", true);
 		bool last_inked = false;
-		for (int y = 0; y < fh; y++)
-			for (int x = 11 * font.cell_w; x < fw; x++)
-				if (fpx[y * fw + x] != pal.index[8])
+		for (int y = 1; y < fh; y++)
+			for (int x = text_x + 11 * font.cell_w;
+			     x < fw - text_x; x++)
+				if (fpx[y * fw + x] != bg_focused)
 					last_inked = true;
 		CHECK(last_inked);
+		/* Narrow width clips safely without out-of-bounds writes. */
+		tl_render_footer(&font, &pal, fpx, 8, fh, pad,
+			"very long footer left text", "right", true);
 		free(fpx);
 	}
 

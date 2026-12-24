@@ -3,10 +3,17 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-22, with W41
+Updated: 2026-12-23, with W42
 
 
 STATE
+
+  0.3.23 on dev (W42): OSC 7777 footer docked flush against the bottom
+  edge of the window as a dedicated chrome strip mirroring the top
+  header bar (matching height, 1 px top divider, focus-aware tint and
+  text hierarchy, pixel-aligned insets, ellipsis clipping, and arrow
+  pointer). Development build installed in ~/.local/bin; Fred tried it
+  live ("Looks great!").
 
   0.3.22 on dev (W41): finds the symbols font in Gentoo's folder.
 

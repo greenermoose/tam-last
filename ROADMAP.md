@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.22` (branch `dev`)
+- **Current version:** `0.3.23` (branch `dev`)
 - **Progress:** 3 of 6 phases done (PH01–PH03 done; PH04 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -91,6 +91,7 @@ Recorded on 2026-11-28:
 | **0.3.19–0.3.20** | Void symbols fallback and terminal exit status (B2) | Done |
 | **0.3.21** | Footer row a program can ask for (OSC 7777), for tam-clam's key hints | Developed (2026-12-21); Fred's trial pending |
 | **0.3.22** | Find the icon font in Gentoo's folder | Done (2026-12-22) |
+| **0.3.23** | Dock the OSC 7777 footer flush to the bottom edge matching the window header chrome and focus dimming | Done (2026-12-23) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)

@@ -311,27 +311,6 @@ void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
 		text);
 }
 
-void tl_render_footer(struct tl_font *f, const struct tl_palette *pal,
-	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
-	const char *left, const char *right)
-{
-	int ch = f->cell_h;
-	int py0 = pad + y_row * ch;
-	if (cols <= 0 || py0 >= height || py0 + ch <= 0)
-		return;
-	rect(pixels, width, height, 0, py0, width, ch, pal->index[8]);
-	int rw = tl_render_text_cols(right);
-	if (rw > cols)
-		rw = 0;
-	int left_end = rw > 0 ? cols - rw - 2 : cols;
-	if (left_end > 0)
-		bar_text(f, pal->index[15], pixels, width, height, pad, py0,
-			0, left_end, left);
-	if (rw > 0)
-		bar_text(f, pal->index[15], pixels, width, height, pad, py0,
-			cols - rw, cols, right);
-}
-
 static uint32_t utf8_next(const char *s, size_t len, size_t *pos)
 {
 	unsigned char b0 = (unsigned char)s[*pos];
@@ -740,5 +719,57 @@ void tl_render_header(struct tl_font *f, const struct tl_palette *pal,
 		uint32_t text_fg = focused ? pal->index[15] : pal->fg;
 		draw_utf8_clipped(f, title, max_cols, text_fg,
 			pixels, width, header_h, text_x, text_y);
+	}
+}
+
+int tl_footer_height(const struct tl_font *f, int pad)
+{
+	return tl_header_height(f, pad);
+}
+
+void tl_render_footer(struct tl_font *f, const struct tl_palette *pal,
+	uint32_t *pixels, int width, int footer_h, int pad,
+	const char *left, const char *right, bool focused)
+{
+	if (f == NULL || pal == NULL || pixels == NULL ||
+	    width <= 0 || footer_h <= 0)
+		return;
+
+	int body_y = footer_h > 1 ? 1 : 0;
+	int body_h = footer_h - body_y;
+	uint32_t bg = blend(pal->bg, pal->index[8], focused ? 140 : 65);
+	uint32_t border = focused ? pal->index[8] :
+		blend(pal->bg, pal->index[8], 160);
+
+	if (body_y > 0)
+		rect(pixels, width, footer_h, 0, 0, width, 1, border);
+	rect(pixels, width, footer_h, 0, body_y, width, body_h, bg);
+
+	int cw = f->cell_w, ch = f->cell_h;
+	if (cw <= 0 || ch <= 0)
+		return;
+	int text_x = pad > cw / 2 ? pad : cw / 2;
+	int text_y = body_y + (body_h > ch ? (body_h - ch) / 2 : 0);
+	int left_end_x = width - text_x;
+
+	int rcols = tl_render_text_cols(right);
+	if (rcols > 0) {
+		int right_w = rcols * cw;
+		int right_x = width - text_x - right_w;
+		if (right_x >= text_x) {
+			uint32_t right_fg = focused ? pal->fg : dim(pal->fg);
+			draw_utf8_clipped(f, right, rcols, right_fg,
+				pixels, width, footer_h, right_x, text_y);
+			left_end_x = right_x - 2 * cw;
+		}
+	}
+
+	if (left != NULL && left[0] != '\0' && left_end_x > text_x) {
+		int max_cols = (left_end_x - text_x) / cw;
+		if (max_cols > 0) {
+			uint32_t left_fg = focused ? pal->index[15] : pal->fg;
+			draw_utf8_clipped(f, left, max_cols, left_fg,
+				pixels, width, footer_h, text_x, text_y);
+		}
 	}
 }

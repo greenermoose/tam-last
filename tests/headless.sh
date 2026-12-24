@@ -150,10 +150,11 @@ fenv=$(cat "$dir/footer.env" 2>/dev/null)
 f0=$(cut -d' ' -f1 "$dir/footer.0" 2>/dev/null)
 f1=$(cut -d' ' -f1 "$dir/footer.1" 2>/dev/null)
 f2=$(cut -d' ' -f1 "$dir/footer.2" 2>/dev/null)
-if [ "$fenv" = 1 ] && [ -n "$f0" ] && [ "$f1" = $((f0 - 1)) ] && [ "$f2" = "$f0" ]; then
-	echo "headless: footer row reserved and released: ok"
+if [ "$fenv" = 1 ] && [ -n "$f0" ] && [ -n "$f1" ] &&
+   [ "$f1" -lt "$f0" ] && [ $((f0 - f1)) -le 2 ] && [ "$f2" = "$f0" ]; then
+	echo "headless: footer bar reserved and released: ok"
 else
-	echo "headless: footer row: FAILED (env='${fenv:-none}', rows ${f0:-?} -> ${f1:-?} -> ${f2:-?})"
+	echo "headless: footer bar: FAILED (env='${fenv:-none}', rows ${f0:-?} -> ${f1:-?} -> ${f2:-?})"
 	fail=1
 fi
 cpwd=$(cat "$dir/client_pwd" 2>/dev/null)

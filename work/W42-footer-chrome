@@ -1,0 +1,45 @@
+W42 FOOTER CHROME FLUSH TO BOTTOM
+
+Date: 2026-12-23
+AI harness: agy 1.6.3
+AI model: gemini-neon-high
+Commits: the 0.3.23 commit with this record
+
+GUIDANCE
+
+  Fred: "I want the bottom row in tam-last to show the tam-clam keybindings
+  and version, not have a blank space below it. Investigate why that row is
+  not fully at the bottom and make it appear there. I think it has to do
+  with row height. I want that bottom row to be as tight to the bottom as
+  the top row is tight to the top."
+  Fred: "1 A, 2 header-matched chrome and focus dimming, 3 add the v to the
+  tam-clam version display, 4 install to ~/.local/bin/"
+  Fred: "Looks great! Commit"
+
+DONE
+
+  0.3.23: replaced grid-row footer placement with a dedicated bottom chrome
+  strip (footer_h = tl_footer_height(font, pad) = tl_header_height(font,
+  pad)) carved from the bottom of the window buffer before grid sizing,
+  mirroring header_h at the top. Sub-cell tiling remainder plus bottom pad
+  now sits above the footer instead of leaving a blank dark strip below it.
+
+  tl_render_footer draws a 1 px top divider and focus-aware blended
+  background matching tl_render_header, header-matched text colors,
+  pixel-aligned left/right insets, and ellipsis clipping via
+  draw_utf8_clipped. Pointer tracking treats the footer as window chrome
+  (default arrow cursor; clicks, wheel scroll, and link hover ignored).
+
+  Updated tests/test_render.c (528 checks) and tests/headless.sh. Verified
+  make test, make sanitize (including headless tam-pane check), and
+  readelf -d (libm.so.6 and libc.so.6 only). Installed development build
+  to ~/.local/bin/; Fred verified it live ("Looks great!").
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Next keyboard slice KB05 is ready in plans/P08-keyboard-input.md; see
+  WHATNOW.

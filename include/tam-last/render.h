@@ -33,11 +33,15 @@ void tl_render_bar(struct tl_font *f, const struct tl_palette *pal,
 	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
 	const char *text);
 
-/* Draw the program's footer row (OSC 7777) at grid row y_row: right
- * aligned right, left clipped to the space before it. */
+/* Height in device pixels of the bottom footer bar (0 if font is NULL). */
+int tl_footer_height(const struct tl_font *f, int pad);
+
+/* Draw the program's bottom footer bar (OSC 7777) into a width x footer_h
+ * strip flush to the window bottom, matching the window header chrome:
+ * right aligned right, left clipped to the space before it. */
 void tl_render_footer(struct tl_font *f, const struct tl_palette *pal,
-	uint32_t *pixels, int width, int height, int pad, int y_row, int cols,
-	const char *left, const char *right);
+	uint32_t *pixels, int width, int footer_h, int pad,
+	const char *left, const char *right, bool focused);
 
 /* Width of UTF-8 text in cells, as the bars draw it. */
 int tl_render_text_cols(const char *text);

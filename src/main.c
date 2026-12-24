@@ -106,7 +106,7 @@ struct tl_session {
 	char osc52_target[16];
 	bool keys_mode;
 	int keys_bar_rows;
-	int footer_rows;
+	int footer_h;
 	bool buf_footer_dirty[2];
 	char keys_lines[TL_KEYS_BAR_ROWS][512];
 	int keys_count;
@@ -137,6 +137,7 @@ struct tl_session {
 	bool buf_header_dirty[2];
 	int prev_view_offset;
 	bool ptr_in_header;
+	bool ptr_in_footer;
 	bool ptr_on_close;
 	bool close_btn_pressed;
 };
@@ -238,6 +239,11 @@ static void mark_header_dirty(struct tl_session *a)
 	a->buf_header_dirty[0] = a->buf_header_dirty[1] = true;
 }
 
+static void mark_footer_dirty(struct tl_session *a)
+{
+	a->buf_footer_dirty[0] = a->buf_footer_dirty[1] = true;
+}
+
 static int header_height_for(const struct tl_session *a, int win_h)
 {
 	if (!a->cfg.header || a->font == NULL)
@@ -246,6 +252,16 @@ static int header_height_for(const struct tl_session *a, int win_h)
 	if (win_h > 0 && win_h < hh + a->font->cell_h + 2 * a->pad)
 		return 0;
 	return hh;
+}
+
+static int footer_height_for(const struct tl_session *a, int win_h, int hh)
+{
+	if (!a->term.footer_on || a->font == NULL)
+		return 0;
+	int fh = tl_footer_height(a->font, a->pad);
+	if (win_h > 0 && win_h - hh < fh + 2 * a->font->cell_h + 2 * a->pad)
+		return 0;
+	return fh;
 }
 
 static void sync_dirty(struct tl_session *a)
@@ -282,8 +298,10 @@ static void sync_dirty(struct tl_session *a)
 	}
 	if (a->prev_cy != a->term.cy || a->prev_cx != a->term.cx ||
 	    a->prev_focused != a->focused) {
-		if (a->prev_focused != a->focused)
+		if (a->prev_focused != a->focused) {
 			mark_header_dirty(a);
+			mark_footer_dirty(a);
+		}
 		for (int i = 0; i < 2; i++) {
 			if (a->buf_dirty[i] == NULL)
 				continue;
@@ -344,8 +362,8 @@ static void draw(struct tl_session *a, bool force)
 	}
 	if (a->term.footer_dirty) {
 		a->term.footer_dirty = false;
-		a->buf_footer_dirty[0] = a->buf_footer_dirty[1] = true;
-		if (a->term.footer_on != (a->footer_rows > 0))
+		mark_footer_dirty(a);
+		if (a->term.footer_on != (a->footer_h > 0))
 			layout(a);
 	}
 	sync_dirty(a);
@@ -359,8 +377,11 @@ static void draw(struct tl_session *a, bool force)
 	int hh = a->header_h;
 	if (hh < 0 || hh >= b->height)
 		hh = 0;
+	int fh = a->footer_h;
+	if (fh < 0 || hh + fh >= b->height)
+		fh = 0;
 	uint32_t *term_px = b->pixels + (size_t)hh * (size_t)b->width;
-	int term_h = b->height - hh;
+	int term_h = b->height - hh - fh;
 
 	bool header_drawn = false;
 	if (hh > 0 && (full || a->buf_header_dirty[idx])) {
@@ -454,10 +475,12 @@ static void draw(struct tl_session *a, bool force)
 		bar_drawn = true;
 	}
 	bool footer_drawn = false;
-	if (a->footer_rows > 0 && (full || a->buf_footer_dirty[idx])) {
-		tl_render_footer(a->font, &a->term.pal, term_px, b->width,
-			term_h, a->pad, a->term.rows + a->keys_bar_rows,
-			a->term.cols, a->term.footer_left, a->term.footer_right);
+	if (fh > 0 && (full || a->buf_footer_dirty[idx])) {
+		uint32_t *footer_px = b->pixels +
+			(size_t)(b->height - fh) * (size_t)b->width;
+		tl_render_footer(a->font, &a->term.pal, footer_px, b->width,
+			fh, a->pad, a->term.footer_left, a->term.footer_right,
+			a->focused);
 		a->buf_footer_dirty[idx] = false;
 		footer_drawn = true;
 	}
@@ -503,9 +526,7 @@ static void draw(struct tl_session *a, bool force)
 				overflow = true;
 			} else {
 				rects[nrects++] = (struct tl_rect){
-					0, hh + a->pad + (a->term.rows +
-						a->keys_bar_rows) * ch,
-					a->width, ch
+					0, b->height - fh, a->width, fh
 				};
 			}
 		}
@@ -627,7 +648,9 @@ static void layout(struct tl_session *a)
 	a->header_h = header_height_for(a, a->height);
 	if (old_hh != a->header_h)
 		a->buf_full[0] = a->buf_full[1] = true;
-	int term_h = a->height - a->header_h;
+	int old_fh = a->footer_h;
+	int fh = footer_height_for(a, a->height, a->header_h);
+	int term_h = a->height - a->header_h - fh;
 	int cols = (a->width - 2 * a->pad) / a->font->cell_w;
 	int total_rows = (term_h - 2 * a->pad) / a->font->cell_h;
 	int bar_rows = 0;
@@ -636,16 +659,23 @@ static void layout(struct tl_session *a)
 		if (bar_rows > TL_KEYS_BAR_ROWS)
 			bar_rows = TL_KEYS_BAR_ROWS;
 	}
-	a->keys_bar_rows = bar_rows;
-	/* The program's footer takes the bottom row while it keeps at least
-	 * two rows for the grid. */
-	int footer_rows = (a->term.footer_on && total_rows - bar_rows >= 3) ?
-		1 : 0;
-	if (footer_rows != a->footer_rows) {
-		a->footer_rows = footer_rows;
-		a->buf_full[0] = a->buf_full[1] = true;
+	/* Drop the footer if --keys leaves fewer than two grid rows. */
+	if (fh > 0 && total_rows - bar_rows < 2) {
+		fh = 0;
+		term_h = a->height - a->header_h;
+		total_rows = (term_h - 2 * a->pad) / a->font->cell_h;
+		bar_rows = 0;
+		if (a->keys_mode && total_rows > 1) {
+			bar_rows = total_rows - 1;
+			if (bar_rows > TL_KEYS_BAR_ROWS)
+				bar_rows = TL_KEYS_BAR_ROWS;
+		}
 	}
-	int rows = total_rows - bar_rows - footer_rows;
+	a->keys_bar_rows = bar_rows;
+	a->footer_h = fh;
+	if (old_fh != a->footer_h)
+		a->buf_full[0] = a->buf_full[1] = true;
+	int rows = total_rows - bar_rows;
 	if (cols < 1)
 		cols = 1;
 	if (rows < 1)
@@ -660,13 +690,15 @@ static void on_configure(void *ud, int width, int height)
 {
 	struct tl_session *a = ud;
 	if (width <= 0 || height <= 0) {
-		int want_rows = a->term.rows + a->footer_rows +
+		int want_rows = a->term.rows +
 			(a->keys_mode ? TL_KEYS_BAR_ROWS : 0);
 		int pad_dev = to_device(a, a->pad_logical);
 		int hh = a->cfg.header ? tl_header_height(a->font, pad_dev) : 0;
+		int fh = a->term.footer_on ?
+			tl_footer_height(a->font, pad_dev) : 0;
 		width = to_logical(a, a->term.cols * a->font->cell_w +
 			2 * pad_dev);
-		height = to_logical(a, hh + want_rows * a->font->cell_h +
+		height = to_logical(a, hh + fh + want_rows * a->font->cell_h +
 			2 * pad_dev);
 	}
 	a->lw = width;
@@ -749,6 +781,10 @@ static void update_cursor_shape(struct tl_session *a)
 	if (a->ptr_in_header) {
 		tl_window_set_cursor(&a->win, a->ptr_on_close ?
 			TL_CURSOR_SHAPE_POINTER : TL_CURSOR_SHAPE_DEFAULT);
+		return;
+	}
+	if (a->ptr_in_footer) {
+		tl_window_set_cursor(&a->win, TL_CURSOR_SHAPE_DEFAULT);
 		return;
 	}
 	bool mouse_app = a->term.mouse_mode != TL_MOUSE_NONE &&
@@ -1114,6 +1150,9 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 	double dx = lx * (double)a->scale120 / 120.0;
 	double dy = ly * (double)a->scale120 / 120.0;
 	bool in_hdr = a->header_h > 0 && dy >= 0.0 && dy < (double)a->header_h;
+	bool in_ftr = a->footer_h > 0 &&
+		dy >= (double)(a->height - a->footer_h) &&
+		dy < (double)a->height;
 	bool on_close = false;
 	if (in_hdr) {
 		int bx = 0, by = 0, bw = 0, bh = 0;
@@ -1122,6 +1161,7 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 			dy >= (double)by && dy < (double)(by + bh);
 	}
 	bool changed = (in_hdr != a->ptr_in_header) ||
+		(in_ftr != a->ptr_in_footer) ||
 		(on_close != a->ptr_on_close);
 	if (on_close != a->ptr_on_close) {
 		a->ptr_on_close = on_close;
@@ -1129,6 +1169,7 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 		a->need_draw = true;
 	}
 	a->ptr_in_header = in_hdr;
+	a->ptr_in_footer = in_ftr;
 	return changed;
 }
 
@@ -1544,7 +1585,7 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 static void update_hover_link(struct tl_session *a)
 {
 	uint32_t lid = 0;
-	if (a->ptr_inside && !a->ptr_in_header) {
+	if (a->ptr_inside && !a->ptr_in_header && !a->ptr_in_footer) {
 		int row_cols = 0;
 		const struct tl_cell *row = tl_term_abs_row(&a->term,
 			view_abs_y(a, a->ptr_cy), &row_cols);
@@ -1580,6 +1621,7 @@ static void on_pointer_leave(void *ud)
 	a->ptr_inside = false;
 	bool was_hot = a->ptr_on_close || a->close_btn_pressed;
 	a->ptr_in_header = false;
+	a->ptr_in_footer = false;
 	a->ptr_on_close = false;
 	a->close_btn_pressed = false;
 	update_hover_link(a);
@@ -1617,7 +1659,7 @@ static void on_pointer_motion(void *ud, double x, double y)
 		draw(a, false);
 		return;
 	}
-	if (!a->ptr_in_header && mouse_reporting(a)) {
+	if (!a->ptr_in_header && !a->ptr_in_footer && mouse_reporting(a)) {
 		if (a->term.mouse_mode == TL_MOUSE_ANY ||
 		    (a->term.mouse_mode == TL_MOUSE_DRAG &&
 		     a->ptr_buttons != 0)) {
@@ -1664,9 +1706,11 @@ static void on_pointer_button(void *ud, uint32_t button, bool pressed,
 			}
 			return;
 		}
-	} else if (a->ptr_in_header && pressed) {
+	} else if ((a->ptr_in_header || a->ptr_in_footer) && pressed) {
 		return;
 	}
+	if (pressed && a->ptr_in_footer)
+		return;
 	if (mouse_reporting(a) && btn_idx >= 0) {
 		send_mouse(a, btn_idx, a->ptr_cx, a->ptr_cy, !pressed);
 		return;
@@ -1712,7 +1756,7 @@ static void on_pointer_axis(void *ud, uint32_t axis, double value,
 	int32_t v120)
 {
 	struct tl_session *a = ud;
-	if (axis != 0 || a->ptr_in_header)
+	if (axis != 0 || a->ptr_in_header || a->ptr_in_footer)
 		return;
 	double step = v120 != 0 ? (double)v120 / 120.0 : value / 15.0;
 	a->axis_acc += step;
