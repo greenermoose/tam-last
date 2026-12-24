@@ -112,8 +112,9 @@ WHERE THINGS ARE
 
   src/, include/   the terminal (one module per file)
     wl/            Wayland wire protocol and requests
-    font/          TrueType parsing, rasterizing, glyph cache
-    keys/          keyboard state, layout and key encoding
+                   The terminal itself (parser, grid, fonts, key
+                   encoding, pty, drawing) is libtam's libtam-vte
+                   (src/vte in libtam), shared with tam-balm.
   tests/           unit tests and the headless check
   protocols/       the Wayland protocol files our requests follow
   ideas/           ideas we collect from other terminals

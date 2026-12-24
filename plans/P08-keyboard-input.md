@@ -1,6 +1,6 @@
 # P08 — Deliver composed text to the terminal once
 
-**Status** — In progress, 0.3.24 and 0.3.25. Next: KB19.
+**Status** — In progress, 0.3.24 and 0.3.26. Next: KB19.
 
 ## Goal
 
@@ -42,16 +42,16 @@ next free one and keep the KB number.
   on and follows the ordinary paste rules when they are off. Nothing runs by
   itself in tam-clam.
 
-### KB19 — Follow the session keyboard layout (0.3.25)
+### KB19 — Follow the session keyboard layout (0.3.26)
 
 - **Status:** todo
 - **Who:** agent
 - **Needs:** KB16
-- **Claim:** src/keys/, src/wl/, src/window.c, src/main.c, src/config.c,
+- **Claim:** libtam src/vte/ (the key code moved there in 0.3.25), src/wl/, src/window.c, src/main.c, src/config.c,
   tests/, arch/key-path.md
 - **Do:** Use the session layout by default. An explicit --layout or setting
-  still wins. Reset local Compose on layout and focus change. Remove the
-  duplicate layout files after they match. This replaces the 2026-11-17
+  still wins. Reset local Compose on layout and focus change. The
+  duplicate layout files were removed in 0.3.25. This replaces the 2026-11-17
   choice to ignore the compositor's keymap; record that in ROADMAP Decided.
 - **Check:** make test, with byte traces for AltGr, repeat, Ctrl keys and
   kitty mode.

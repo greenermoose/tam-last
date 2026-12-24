@@ -1,6 +1,6 @@
 /* INI configuration loader using libtam's tam_ini. */
 #include "tam-last/config.h"
-#include "tam-last/keys.h"
+#include <tam_vte_keys.h>
 
 #include <ctype.h>
 #include <stdio.h>
@@ -54,24 +54,24 @@ static void expand_tilde(const char *src, char *dst, size_t dstlen)
 	snprintf(dst, dstlen, "%s", src);
 }
 
-int tl_osc52_policy_parse(const char *s, enum tl_osc52_policy *out)
+int tl_osc52_policy_parse(const char *s, enum tam_vte_osc52_policy *out)
 {
 	if (s == NULL || out == NULL)
 		return -1;
 	if (strcmp(s, "write") == 0 || strcmp(s, "copy") == 0) {
-		*out = TL_OSC52_WRITE;
+		*out = TAM_VTE_OSC52_WRITE;
 		return 0;
 	}
 	if (strcmp(s, "disabled") == 0 || strcmp(s, "none") == 0) {
-		*out = TL_OSC52_DISABLED;
+		*out = TAM_VTE_OSC52_DISABLED;
 		return 0;
 	}
 	if (strcmp(s, "read") == 0 || strcmp(s, "paste") == 0) {
-		*out = TL_OSC52_READ;
+		*out = TAM_VTE_OSC52_READ;
 		return 0;
 	}
 	if (strcmp(s, "both") == 0 || strcmp(s, "copy-paste") == 0) {
-		*out = TL_OSC52_BOTH;
+		*out = TAM_VTE_OSC52_BOTH;
 		return 0;
 	}
 	return -1;
@@ -122,7 +122,7 @@ static int on_ini(void *user, const char *section, const char *name,
 			expand_tilde(value, cfg->font_fallback,
 				sizeof(cfg->font_fallback));
 		} else if (strcmp(name, "layout") == 0) {
-			if (tl_layout_find(value) != NULL)
+			if (tam_vte_layout_find(value) != NULL)
 				snprintf(cfg->layout, sizeof(cfg->layout),
 					"%s", value);
 			else
@@ -158,7 +158,7 @@ static int on_ini(void *user, const char *section, const char *name,
 				fprintf(stderr, "tam-last: config: bad pad: %s\n",
 					value);
 		} else if (strcmp(name, "osc52") == 0) {
-			enum tl_osc52_policy pol;
+			enum tam_vte_osc52_policy pol;
 			if (tl_osc52_policy_parse(value, &pol) == 0)
 				cfg->osc52 = pol;
 			else
@@ -295,12 +295,12 @@ void tl_config_default(struct tl_config *cfg)
 	snprintf(cfg->layout, sizeof(cfg->layout), "%s", "us");
 	cfg->size = 9.0f;
 	cfg->pad = 2;
-	cfg->osc52 = TL_OSC52_WRITE;
+	cfg->osc52 = TAM_VTE_OSC52_WRITE;
 	cfg->notify = TL_NOTIFY_UNFOCUSED;
 	cfg->confirm_close = true;
 	cfg->header = true;
 	cfg->graphemes = true;
-	tl_palette_default(&cfg->pal);
+	tam_vte_palette_default(&cfg->pal);
 }
 
 void tl_config_default_path(char *buf, size_t len)

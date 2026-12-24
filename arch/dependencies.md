@@ -24,7 +24,8 @@ NEEDED.
     also use `tam_key` for the round trip. From 0.0.5, `tam_ini` for the
     configuration file and `tam_path` for its location. From 0.3.15,
     `libtam-keymap.a` (libtam 0.31.0 or later) matches Compose and
-    dead-key sequences.
+    dead-key sequences. From 0.3.25, `libtam-vte.a` (libtam 0.36.0 or
+    later) is the terminal core.
   - **Planned exit:** none; it is the goal.
 
 ## Build-time only
@@ -48,7 +49,7 @@ NEEDED.
 
 - **libwayland-client and wayland-scanner:** our own wire code
   (`src/wl/`) and hand-written requests, checked against the XML.
-- **xkbcommon:** our own evdev table and layout (`src/keys/`). The
+- **xkbcommon:** our own evdev table and layout (libtam's `src/vte/`). The
   compositor's XKB keymap is received and closed unread.
 - **FreeType, fontconfig, harfbuzz** (foot through fcft, and almost every
   other terminal): our own TrueType parser and rasterizer, and a short

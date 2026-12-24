@@ -1,7 +1,7 @@
 /* Safe child-process spawner for desktop notifications (notify-send with a
  * monotonic deadline) and URL launching (xdg-open, never via a shell). */
 #include "tam-last/action.h"
-#include "tam-last/url.h"
+#include <tam_vte_url.h>
 
 #include <tam.h>
 
@@ -70,7 +70,7 @@ void tl_action_reap(struct tl_actions *act)
 	}
 }
 
-int tl_action_notify(struct tl_actions *act, const struct tl_notify *n,
+int tl_action_notify(struct tl_actions *act, const struct tam_vte_notify *n,
 	const char *cmd_override, int timeout_ms)
 {
 	if (act == NULL || n == NULL)
@@ -90,8 +90,8 @@ int tl_action_notify(struct tl_actions *act, const struct tl_notify *n,
 		return -1; /* concurrency cap reached: drop burst safely */
 
 	const char *prog = cmd_override != NULL ? cmd_override : "notify-send";
-	const char *urg = n->urgency == TL_NOTIFY_LOW ? "low" :
-		n->urgency == TL_NOTIFY_CRITICAL ? "critical" : "normal";
+	const char *urg = n->urgency == TAM_VTE_NOTIFY_LOW ? "low" :
+		n->urgency == TAM_VTE_NOTIFY_CRITICAL ? "critical" : "normal";
 	const char *title = n->title[0] != '\0' ? n->title : "tam-last";
 
 	char *argv[9];
@@ -128,7 +128,7 @@ int tl_action_notify(struct tl_actions *act, const struct tl_notify *n,
 
 int tl_action_open_url(const char *uri)
 {
-	if (!tl_url_is_safe(uri))
+	if (!tam_vte_url_is_safe(uri))
 		return -1;
 	/* Detached, in its own session, with none of the terminal's
 	 * descriptors; a missing xdg-open is now an error, not silence. */

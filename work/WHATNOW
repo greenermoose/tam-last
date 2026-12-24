@@ -3,10 +3,15 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W43
+Updated: 2026-12-24, with W44
 
 
 STATE
+
+  0.3.25 on dev (W44): the terminal core moved to libtam-vte (libtam
+  0.36.0), shared with tam-balm. No change in behaviour. Changes to the
+  parser, grid, fonts, keys, pty or drawing now go in libtam's src/vte.
+  Not installed in ~/.local.
 
   0.3.24 on dev (W43, KB05): committed text from text-input-v3 that holds a
   newline or other control character (C0, DEL, or UTF-8 C1) now goes through
@@ -16,7 +21,7 @@ STATE
   multi-code-point emoji) still reaches the program once without paste
   brackets and resets local Compose. Verified `TL_TEXT_INPUT_PURPOSE_TERMINAL`
   and added a real PTY byte-recording fixture in `tests/test_session_keys.c`.
-  KB19 (0.3.25) is ready (libtam KB16 is done).
+  KB19 (0.3.26) is ready (libtam KB16 is done).
 
   0.3.23 on dev (W42): OSC 7777 footer docked flush against the bottom
   edge of the window as a dedicated chrome strip mirroring the top
@@ -29,7 +34,7 @@ STATE
 
   W40 (documents only). Keyboard slices are in
   plans/P08-keyboard-input.md.
-  KB05 is done (0.3.24, W43); KB19 (0.3.25) is ready.
+  KB05 is done (0.3.24, W43); KB19 (0.3.26) is ready.
 
   0.3.21 on dev (W38): footer row for programs (OSC 7777), used by
   tam-clam 0.4.14 for key hints. Development build installed in
@@ -192,7 +197,8 @@ WATCH OUT
 
   - Every code change bumps VERSION in the same commit (ROADMAP.md, "How
     a milestone is done"). Fred checks tam-last --version.
-  - New escape sequences get checks in tests/test_vt.c.
+  - New escape sequences get checks in libtam's
+    tests/test_vte_term.c.
   - The headless check runs under tam-pane, which has no keyboard and
     no fractional scaling. Never open windows on Fred's desktop.
   - Fallback fonts currently require TrueType (glyf) outlines; CFF

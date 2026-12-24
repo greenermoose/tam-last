@@ -3,6 +3,7 @@
  * One process hosts 1 window (standalone) or 0..N windows (--server) over a
  * single Wayland display and shared font cache. The loop waits in poll() with
  * no timeout when idle, so idle terminals and an idle server use no CPU. */
+#include <tam.h>
 #include <tam_sock.h>
 #include <tam_uni.h>
 
@@ -21,19 +22,23 @@
 #include <time.h>
 #include <unistd.h>
 
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 36
+#error "tam-last needs libtam 0.36.0 or later (libtam-vte)"
+#endif
+
 #include "tam-last/action.h"
 #include "tam-last/config.h"
-#include "tam-last/font.h"
+#include <tam_vte_font.h>
 #include "tam-last/ipc.h"
-#include "tam-last/keys.h"
-#include "tam-last/osc.h"
+#include <tam_vte_keys.h>
+#include <tam_vte_osc.h>
 #include "tam-last/proto.h"
-#include "tam-last/pty.h"
-#include "tam-last/render.h"
-#include "tam-last/search.h"
-#include "tam-last/select.h"
-#include "tam-last/term.h"
-#include "tam-last/url.h"
+#include <tam_vte_pty.h>
+#include <tam_vte_render.h>
+#include <tam_vte_search.h>
+#include <tam_vte_select.h>
+#include <tam_vte_term.h>
+#include <tam_vte_url.h>
 #include "tam-last/window.h"
 
 #ifndef TL_VERSION
@@ -57,12 +62,12 @@ struct tl_server;
 struct tl_session {
 	struct tl_server *srv;
 	struct tl_window win;
-	struct tl_term term;
-	struct tl_font *font; /* borrowed from srv->fonts */
-	struct tl_pty pty;
-	struct tl_kbd kbd;
-	const struct tl_layout *key_layout;
-	struct tl_compose compose;
+	struct tam_vte_term term;
+	struct tam_vte_font *font; /* borrowed from srv->fonts */
+	struct tam_vte_pty pty;
+	struct tam_vte_kbd kbd;
+	const struct tam_vte_layout *key_layout;
+	struct tam_vte_compose compose;
 	struct tl_config cfg;
 	char font_path[512];
 	float pt;
@@ -88,7 +93,7 @@ struct tl_session {
 	int32_t repeat_rate, repeat_delay;
 	uint32_t repeat_code;
 	struct timespec repeat_at;
-	struct tl_sel sel;
+	struct tam_vte_sel sel;
 	int ptr_cx, ptr_cy;
 	bool ptr_inside;
 	uint32_t ptr_buttons;
@@ -120,8 +125,8 @@ struct tl_session {
 	bool sync_armed;
 	struct timespec sync_deadline;
 	/* Interactive modes (0.2.2): scrollback search, URL hints, notifications. */
-	struct tl_search search;
-	struct tl_url_mode urls;
+	struct tam_vte_search search;
+	struct tam_vte_url_mode urls;
 	enum tl_notify_policy notify_policy;
 	/* 0.3.1 daily-use polish: progress strip, close guard, status bar, fallback title. */
 	bool buf_progress_dirty[2];
@@ -130,7 +135,7 @@ struct tl_session {
 	bool status_active;
 	char status_msg[256];
 	struct timespec status_until;
-	char applied_title[TL_TITLE_MAX];
+	char applied_title[TAM_VTE_TITLE_MAX];
 	bool title_check_needed;
 	/* 0.3.2 window header bar, scrollback indicator, and top-right X button. */
 	int header_h;
@@ -152,7 +157,7 @@ struct tl_pending_client {
 
 struct tl_server {
 	struct tl_display dpy;
-	struct tl_font_cache fonts;
+	struct tam_vte_font_cache fonts;
 	struct tl_actions actions;
 	int listen_fd;
 	char socket_path[256];
@@ -208,8 +213,8 @@ static void usage(FILE *out)
 
 static void list_layouts(FILE *out)
 {
-	for (size_t i = 0; i < tl_layout_count(); i++) {
-		const struct tl_layout *l = tl_layout_at(i);
+	for (size_t i = 0; i < tam_vte_layout_count(); i++) {
+		const struct tam_vte_layout *l = tam_vte_layout_at(i);
 		if (l != NULL)
 			fprintf(out, "%s\n", l->name);
 	}
@@ -248,7 +253,7 @@ static int header_height_for(const struct tl_session *a, int win_h)
 {
 	if (!a->cfg.header || a->font == NULL)
 		return 0;
-	int hh = tl_header_height(a->font, a->pad);
+	int hh = tam_vte_header_height(a->font, a->pad);
 	if (win_h > 0 && win_h < hh + a->font->cell_h + 2 * a->pad)
 		return 0;
 	return hh;
@@ -258,7 +263,7 @@ static int footer_height_for(const struct tl_session *a, int win_h, int hh)
 {
 	if (!a->term.footer_on || a->font == NULL)
 		return 0;
-	int fh = tl_footer_height(a->font, a->pad);
+	int fh = tam_vte_footer_height(a->font, a->pad);
 	if (win_h > 0 && win_h - hh < fh + 2 * a->font->cell_h + 2 * a->pad)
 		return 0;
 	return fh;
@@ -388,8 +393,8 @@ static void draw(struct tl_session *a, bool force)
 		int vo = a->term.alt_screen ? 0 : a->term.view_offset;
 		const char *hdr_title = a->applied_title[0] != '\0' ?
 			a->applied_title : "tam-last";
-		tl_render_header(a->font, &a->term.pal, b->pixels, b->width,
-			hh, a->pad, hdr_title, vo, a->focused,
+		tam_vte_render_header(a->font, &a->term.pal, b->pixels, b->width,
+			hh, a->pad, hdr_title, "tam-last v" TL_VERSION, vo, a->focused,
 			a->ptr_on_close, a->close_btn_pressed);
 		a->buf_header_dirty[idx] = false;
 		header_drawn = true;
@@ -409,19 +414,19 @@ static void draw(struct tl_session *a, bool force)
 			if (y >= 0)
 				a->buf_dirty[idx][y] = true;
 	}
-	tl_render_rows(&a->term, a->font, &a->term.pal, term_px, b->width,
+	tam_vte_render_rows(&a->term, a->font, &a->term.pal, term_px, b->width,
 		term_h, a->pad, a->focused, &a->sel,
 		a->search.active ? &a->search : NULL, a->buf_dirty[idx], full);
 	if (a->urls.active)
-		tl_render_urls(&a->term, a->font, &a->term.pal, term_px,
+		tam_vte_render_urls(&a->term, a->font, &a->term.pal, term_px,
 			b->width, term_h, a->pad, &a->urls);
 	if (a->search.active || a->urls.active || a->close_confirm ||
 	    a->status_active) {
 		char bar[512];
 		if (a->search.active)
-			tl_search_format_bar(&a->search, bar, sizeof(bar));
+			tam_vte_search_format_bar(&a->search, bar, sizeof(bar));
 		else if (a->urls.active)
-			tl_url_format_bar(&a->urls, bar, sizeof(bar));
+			tam_vte_url_format_bar(&a->urls, bar, sizeof(bar));
 		else if (a->close_confirm)
 			snprintf(bar, sizeof(bar),
 				"Running: %s — close again or press y to force close, Esc/n to cancel",
@@ -429,23 +434,23 @@ static void draw(struct tl_session *a, bool force)
 				a->close_confirm_comm : "command");
 		else
 			snprintf(bar, sizeof(bar), "%s", a->status_msg);
-		tl_render_bar(a->font, &a->term.pal, term_px, b->width,
+		tam_vte_render_bar(a->font, &a->term.pal, term_px, b->width,
 			term_h, a->pad, a->term.rows - 1, a->term.cols, bar);
 		if (!full && a->buf_dirty[idx] != NULL && a->term.rows > 0)
 			a->buf_dirty[idx][a->term.rows - 1] = true;
 	}
 	int prog_h = 0;
 	if (full || a->buf_progress_dirty[idx] ||
-	    a->term.progress_state != TL_PROGRESS_NONE) {
-		prog_h = tl_render_progress(&a->term, a->font, &a->term.pal,
+	    a->term.progress_state != TAM_VTE_PROGRESS_NONE) {
+		prog_h = tam_vte_render_progress(&a->term, a->font, &a->term.pal,
 			term_px, b->width, term_h);
 		a->buf_progress_dirty[idx] = false;
 	}
 	if (show_preedit) {
-		struct tl_preedit pe = {
+		struct tam_vte_preedit pe = {
 			a->preedit_text, a->preedit_cbeg, a->preedit_cend
 		};
-		int last_y = tl_render_preedit(&a->term, a->font, &a->term.pal,
+		int last_y = tam_vte_render_preedit(&a->term, a->font, &a->term.pal,
 			term_px, b->width, term_h, a->pad, &pe);
 		if (last_y >= 0) {
 			a->preedit_y0 = a->term.cy;
@@ -467,7 +472,7 @@ static void draw(struct tl_session *a, bool force)
 		for (int r = 0; r < a->keys_bar_rows; r++) {
 			const char *text = r < a->keys_count ?
 				a->keys_lines[r] : "";
-			tl_render_bar(a->font, &a->term.pal, term_px, b->width,
+			tam_vte_render_bar(a->font, &a->term.pal, term_px, b->width,
 				term_h, a->pad, a->term.rows + r,
 				a->term.cols, text);
 		}
@@ -478,7 +483,7 @@ static void draw(struct tl_session *a, bool force)
 	if (fh > 0 && (full || a->buf_footer_dirty[idx])) {
 		uint32_t *footer_px = b->pixels +
 			(size_t)(b->height - fh) * (size_t)b->width;
-		tl_render_footer(a->font, &a->term.pal, footer_px, b->width,
+		tam_vte_render_footer(a->font, &a->term.pal, footer_px, b->width,
 			fh, a->pad, a->term.footer_left, a->term.footer_right,
 			a->focused);
 		a->buf_footer_dirty[idx] = false;
@@ -579,12 +584,12 @@ static void trace_append_line(struct tl_session *a, const char *line)
 	a->need_draw = true;
 }
 
-static void trace_key(struct tl_session *a, uint32_t code, enum tl_key_event ev,
-	const struct tl_key_modes *m, const char *seq, size_t n,
+static void trace_key(struct tl_session *a, uint32_t code, enum tam_vte_key_event ev,
+	const struct tam_vte_key_modes *m, const char *seq, size_t n,
 	const char *note)
 {
 	char line[512];
-	tl_key_trace_format(line, sizeof(line), code, tl_kbd_mods(&a->kbd),
+	tam_vte_key_trace_format(line, sizeof(line), code, tam_vte_kbd_mods(&a->kbd),
 		ev, m, seq, n, note);
 	trace_append_line(a, line);
 }
@@ -593,15 +598,15 @@ static void trace_ime(struct tl_session *a, const char *kind, const char *text,
 	size_t len, int32_t cbeg, int32_t cend)
 {
 	char line[512];
-	tl_key_trace_ime(line, sizeof(line), kind, text, len, cbeg, cend);
+	tam_vte_key_trace_ime(line, sizeof(line), kind, text, len, cbeg, cend);
 	trace_append_line(a, line);
 }
 
-static struct tl_key_modes key_modes(const struct tl_session *a)
+static struct tam_vte_key_modes key_modes(const struct tl_session *a)
 {
-	struct tl_key_modes m = {
+	struct tam_vte_key_modes m = {
 		a->term.app_cursor, a->term.app_keypad, a->kbd.num, a->kbd.caps,
-		tl_term_kitty_kbd_flags(&a->term), a->key_layout,
+		tam_vte_term_kitty_kbd_flags(&a->term), a->key_layout,
 	};
 	return m;
 }
@@ -612,17 +617,17 @@ static void trace_shortcut(struct tl_session *a, uint32_t code,
 	a->shortcut_code = code;
 	if (!a->keys_mode)
 		return;
-	struct tl_key_modes m = key_modes(a);
-	trace_key(a, code, TL_KEY_PRESS, &m, NULL, 0, note);
+	struct tam_vte_key_modes m = key_modes(a);
+	trace_key(a, code, TAM_VTE_KEY_PRESS, &m, NULL, 0, note);
 }
 
-static void send_key(struct tl_session *a, uint32_t code, enum tl_key_event ev)
+static void send_key(struct tl_session *a, uint32_t code, enum tam_vte_key_event ev)
 {
-	struct tl_key_modes m = key_modes(a);
-	char seq[TL_KEY_SEQ_MAX];
-	size_t n = tl_key_encode_event(code, tl_kbd_mods(&a->kbd), ev, &m, seq);
+	struct tam_vte_key_modes m = key_modes(a);
+	char seq[TAM_VTE_KEY_SEQ_MAX];
+	size_t n = tam_vte_key_encode_event(code, tam_vte_kbd_mods(&a->kbd), ev, &m, seq);
 	if (n > 0)
-		(void)tl_pty_queue(&a->pty, seq, n);
+		(void)tam_vte_pty_queue(&a->pty, seq, n);
 	if (a->keys_mode)
 		trace_key(a, code, ev, &m, seq, n, NULL);
 }
@@ -681,8 +686,8 @@ static void layout(struct tl_session *a)
 	if (rows < 1)
 		rows = 1;
 	if (cols != a->term.cols || rows != a->term.rows) {
-		if (tl_term_resize(&a->term, cols, rows) == 0)
-			tl_pty_resize(&a->pty, cols, rows, a->width, term_h);
+		if (tam_vte_term_resize(&a->term, cols, rows) == 0)
+			tam_vte_pty_resize(&a->pty, cols, rows, a->width, term_h);
 	}
 }
 
@@ -693,9 +698,9 @@ static void on_configure(void *ud, int width, int height)
 		int want_rows = a->term.rows +
 			(a->keys_mode ? TL_KEYS_BAR_ROWS : 0);
 		int pad_dev = to_device(a, a->pad_logical);
-		int hh = a->cfg.header ? tl_header_height(a->font, pad_dev) : 0;
+		int hh = a->cfg.header ? tam_vte_header_height(a->font, pad_dev) : 0;
 		int fh = a->term.footer_on ?
-			tl_footer_height(a->font, pad_dev) : 0;
+			tam_vte_footer_height(a->font, pad_dev) : 0;
 		width = to_logical(a, a->term.cols * a->font->cell_w +
 			2 * pad_dev);
 		height = to_logical(a, hh + fh + want_rows * a->font->cell_h +
@@ -707,7 +712,7 @@ static void on_configure(void *ud, int width, int height)
 	draw(a, true);
 }
 
-static void build_font_key(const struct tl_session *a, struct tl_font_key *key)
+static void build_font_key(const struct tl_session *a, struct tam_vte_font_key *key)
 {
 	memset(key, 0, sizeof(*key));
 	snprintf(key->path, sizeof(key->path), "%s", a->font_path);
@@ -728,19 +733,19 @@ static void on_scale(void *ud, uint32_t scale120)
 		return;
 	uint32_t old_scale = a->scale120;
 	a->scale120 = scale120;
-	struct tl_font_key key;
+	struct tam_vte_font_key key;
 	build_font_key(a, &key);
 	char err[300];
-	struct tl_font *nf = tl_font_cache_acquire(&a->srv->fonts, &key, err,
+	struct tam_vte_font *nf = tam_vte_font_cache_acquire(&a->srv->fonts, &key, err,
 		sizeof(err));
 	if (nf == NULL) {
 		fprintf(stderr, "tam-last: %s\n", err);
 		a->scale120 = old_scale;
 		return;
 	}
-	struct tl_font *old_font = a->font;
+	struct tam_vte_font *old_font = a->font;
 	a->font = nf;
-	tl_font_cache_release(&a->srv->fonts, old_font);
+	tam_vte_font_cache_release(&a->srv->fonts, old_font);
 	layout(a);
 	a->term.full_dirty = true;
 	a->term.dirty = true;
@@ -753,7 +758,7 @@ static void on_close(void *ud)
 	if (a->cfg.confirm_close && a->pty_open && !a->child_done &&
 	    !a->close_confirm) {
 		char fg[64];
-		if (tl_pty_has_fg_child(&a->pty, fg, sizeof(fg))) {
+		if (tam_vte_pty_has_fg_child(&a->pty, fg, sizeof(fg))) {
 			a->close_confirm = true;
 			snprintf(a->close_confirm_comm,
 				sizeof(a->close_confirm_comm), "%s", fg);
@@ -787,8 +792,8 @@ static void update_cursor_shape(struct tl_session *a)
 		tl_window_set_cursor(&a->win, TL_CURSOR_SHAPE_DEFAULT);
 		return;
 	}
-	bool mouse_app = a->term.mouse_mode != TL_MOUSE_NONE &&
-		!(tl_kbd_mods(&a->kbd) & TL_MOD_SHIFT);
+	bool mouse_app = a->term.mouse_mode != TAM_VTE_MOUSE_NONE &&
+		!(tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT);
 	uint32_t shape = mouse_app ? TL_CURSOR_SHAPE_DEFAULT :
 		a->term.hover_link_id != 0 ? TL_CURSOR_SHAPE_POINTER :
 		TL_CURSOR_SHAPE_TEXT;
@@ -800,18 +805,18 @@ static void send_osc52_reply(struct tl_session *a, const char *target, bool st,
 {
 	char *b64 = NULL;
 	size_t b64_len = 0;
-	if (tl_base64_encode(data, len, &b64, &b64_len) != 0)
+	if (tam_vte_base64_encode(data, len, &b64, &b64_len) != 0)
 		return;
 	char hdr[32];
 	int hlen = snprintf(hdr, sizeof(hdr), "\033]52;%s;", target);
 	if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
-		(void)tl_pty_queue(&a->pty, hdr, (size_t)hlen);
+		(void)tam_vte_pty_queue(&a->pty, hdr, (size_t)hlen);
 		if (b64_len > 0)
-			(void)tl_pty_queue(&a->pty, b64, b64_len);
+			(void)tam_vte_pty_queue(&a->pty, b64, b64_len);
 		if (st)
-			(void)tl_pty_queue(&a->pty, "\033\\", 2);
+			(void)tam_vte_pty_queue(&a->pty, "\033\\", 2);
 		else
-			(void)tl_pty_queue(&a->pty, "\007", 1);
+			(void)tam_vte_pty_queue(&a->pty, "\007", 1);
 	}
 	free(b64);
 }
@@ -909,7 +914,7 @@ static void format_short_cwd(const char *cwd, char *out, size_t cap)
 
 static void update_window_title(struct tl_session *a)
 {
-	char want[TL_TITLE_MAX];
+	char want[TAM_VTE_TITLE_MAX];
 	if (a->term.title[0] != '\0') {
 		snprintf(want, sizeof(want), "%s", a->term.title);
 	} else {
@@ -917,9 +922,9 @@ static void update_window_title(struct tl_session *a)
 		fg[0] = '\0';
 		bool has_comm = false;
 		if (a->pty_open && !a->child_done) {
-			has_comm = tl_pty_has_fg_child(&a->pty, fg, sizeof(fg));
+			has_comm = tam_vte_pty_has_fg_child(&a->pty, fg, sizeof(fg));
 			if (!has_comm)
-				has_comm = tl_pty_read_proc_comm(a->pty.pid,
+				has_comm = tam_vte_pty_read_proc_comm(a->pty.pid,
 					NULL, fg, sizeof(fg)) == 0;
 		}
 		char proc_cwd[512];
@@ -927,10 +932,10 @@ static void update_window_title(struct tl_session *a)
 		const char *cwd = a->term.cwd;
 		if ((cwd == NULL || cwd[0] == '\0') &&
 		    a->pty_open && !a->child_done) {
-			pid_t target = tl_pty_fg_pgrp(&a->pty);
+			pid_t target = tam_vte_pty_fg_pgrp(&a->pty);
 			if (target <= 0)
 				target = a->pty.pid;
-			if (tl_pty_read_proc_cwd(target, NULL, proc_cwd,
+			if (tam_vte_pty_read_proc_cwd(target, NULL, proc_cwd,
 				    sizeof(proc_cwd)) == 0)
 				cwd = proc_cwd;
 		}
@@ -940,7 +945,7 @@ static void update_window_title(struct tl_session *a)
 			snprintf(want, sizeof(want), "%s \xe2\x80\x94 %s",
 				fg, short_cwd);
 		} else {
-			tl_title_format_fallback(has_comm ? fg : NULL, cwd,
+			tam_vte_title_format_fallback("tam-last", has_comm ? fg : NULL, cwd,
 				want, sizeof(want));
 		}
 	}
@@ -1009,7 +1014,7 @@ static void save_scrollback(struct tl_session *a)
 		else
 			snprintf(path, sizeof(path), "%s/tam-last-%s-%d.txt",
 				dir, stamp, seq);
-		rc = tl_term_save_text(&a->term, path);
+		rc = tam_vte_term_save_text(&a->term, path);
 		if (rc == 0 || errno != EEXIST)
 			break;
 	}
@@ -1036,7 +1041,7 @@ static void handle_term_osc(struct tl_session *a)
 		if (a->term.osc52_write_prim)
 			tl_window_set_primary(&a->win, data,
 				a->term.osc52_write_len);
-		tl_term_osc52_clear_write(&a->term);
+		tam_vte_term_osc52_clear_write(&a->term);
 	}
 	if (a->term.osc52_read_pending) {
 		a->term.osc52_read_pending = false;
@@ -1072,7 +1077,7 @@ static void handle_term_osc(struct tl_session *a)
 		if (allow)
 			(void)tl_action_notify(&a->srv->actions,
 				&a->term.notify, NULL, 0);
-		tl_term_notify_clear(&a->term);
+		tam_vte_term_notify_clear(&a->term);
 	}
 }
 
@@ -1090,14 +1095,14 @@ static void start_paste(struct tl_session *a, bool primary)
 	a->paste_fd = fd;
 	a->paste_bracketed = a->term.bracketed_paste;
 	if (a->paste_bracketed)
-		(void)tl_pty_queue(&a->pty, "\033[200~", 6);
+		(void)tam_vte_pty_queue(&a->pty, "\033[200~", 6);
 }
 
 static void queue_paste_chunk(struct tl_session *a, const char *data,
 	size_t len, bool bracketed)
 {
 	if (!bracketed) {
-		(void)tl_pty_queue(&a->pty, data, len);
+		(void)tam_vte_pty_queue(&a->pty, data, len);
 		return;
 	}
 	char buf[4096];
@@ -1108,7 +1113,7 @@ static void queue_paste_chunk(struct tl_session *a, const char *data,
 			chunk = sizeof(buf);
 		for (size_t i = 0; i < chunk; i++)
 			buf[i] = data[off + i] == '\033' ? ' ' : data[off + i];
-		(void)tl_pty_queue(&a->pty, buf, chunk);
+		(void)tam_vte_pty_queue(&a->pty, buf, chunk);
 		off += chunk;
 	}
 }
@@ -1117,10 +1122,10 @@ static void paste_text(struct tl_session *a, const char *text, size_t len)
 {
 	bool bracketed = a->term.bracketed_paste;
 	if (bracketed)
-		(void)tl_pty_queue(&a->pty, "\033[200~", 6);
+		(void)tam_vte_pty_queue(&a->pty, "\033[200~", 6);
 	queue_paste_chunk(a, text, len, bracketed);
 	if (bracketed)
-		(void)tl_pty_queue(&a->pty, "\033[201~", 6);
+		(void)tam_vte_pty_queue(&a->pty, "\033[201~", 6);
 }
 
 /* True when committed text holds a newline or other control character
@@ -1156,7 +1161,7 @@ static void drain_paste(struct tl_session *a)
 		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
 			return;
 		if (a->paste_bracketed)
-			(void)tl_pty_queue(&a->pty, "\033[201~", 6);
+			(void)tam_vte_pty_queue(&a->pty, "\033[201~", 6);
 		a->paste_bracketed = false;
 		close(a->paste_fd);
 		a->paste_fd = -1;
@@ -1166,8 +1171,8 @@ static void drain_paste(struct tl_session *a)
 
 static bool mouse_reporting(const struct tl_session *a)
 {
-	return a->term.mouse_mode != TL_MOUSE_NONE &&
-		!(tl_kbd_mods(&a->kbd) & TL_MOD_SHIFT);
+	return a->term.mouse_mode != TAM_VTE_MOUSE_NONE &&
+		!(tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT);
 }
 
 static void ptr_to_cell(const struct tl_session *a, double lx, double ly,
@@ -1200,7 +1205,7 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 	bool on_close = false;
 	if (in_hdr) {
 		int bx = 0, by = 0, bw = 0, bh = 0;
-		tl_header_close_rect(a->width, a->header_h, &bx, &by, &bw, &bh);
+		tam_vte_header_close_rect(a->width, a->header_h, &bx, &by, &bw, &bh);
 		on_close = dx >= (double)bx && dx < (double)(bx + bw) &&
 			dy >= (double)by && dy < (double)(by + bh);
 	}
@@ -1219,13 +1224,13 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 
 static int mouse_mod_bits(const struct tl_session *a)
 {
-	unsigned m = tl_kbd_mods(&a->kbd);
+	unsigned m = tam_vte_kbd_mods(&a->kbd);
 	int bits = 0;
-	if (m & TL_MOD_SHIFT)
+	if (m & TAM_VTE_MOD_SHIFT)
 		bits |= 4;
-	if (m & TL_MOD_ALT)
+	if (m & TAM_VTE_MOD_ALT)
 		bits |= 8;
-	if (m & TL_MOD_CTRL)
+	if (m & TAM_VTE_MOD_CTRL)
 		bits |= 16;
 	return bits;
 }
@@ -1239,7 +1244,7 @@ static void send_mouse(struct tl_session *a, int cb, int cx, int cy,
 		int n = snprintf(buf, sizeof(buf), "\033[<%d;%d;%d%c",
 			cb, cx + 1, cy + 1, release ? 'm' : 'M');
 		if (n > 0)
-			(void)tl_pty_queue(&a->pty, buf, (size_t)n);
+			(void)tam_vte_pty_queue(&a->pty, buf, (size_t)n);
 		return;
 	}
 	if (release)
@@ -1255,7 +1260,7 @@ static void send_mouse(struct tl_session *a, int cb, int cx, int cy,
 		(unsigned char)(32 + x),
 		(unsigned char)(32 + y),
 	};
-	(void)tl_pty_queue(&a->pty, pkt, sizeof(pkt));
+	(void)tam_vte_pty_queue(&a->pty, pkt, sizeof(pkt));
 }
 
 static int view_abs_y(const struct tl_session *a, int cy)
@@ -1270,26 +1275,26 @@ static int view_abs_y(const struct tl_session *a, int cy)
  * the sequence instead of a character. Escape is handled in on_key. */
 static bool end_sequence(struct tl_session *a, uint32_t code, unsigned mods)
 {
-	if (!tl_compose_active(&a->compose) || tl_key_is_modifier(code) ||
-	    code == TL_KEY_ESC)
+	if (!tam_vte_compose_active(&a->compose) || tam_vte_key_is_modifier(code) ||
+	    code == TAM_VTE_KEY_ESC)
 		return false;
-	struct tl_key_modes m = key_modes(a);
-	bool shortcut = (mods & (TL_MOD_CTRL | TL_MOD_ALT | TL_MOD_META)) != 0;
+	struct tam_vte_key_modes m = key_modes(a);
+	bool shortcut = (mods & (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_ALT | TAM_VTE_MOD_META)) != 0;
 	if (!shortcut &&
-	    (code == TL_KEY_COMPOSE || tl_key_char(code, mods, &m) != 0))
+	    (code == TAM_VTE_KEY_COMPOSE || tam_vte_key_char(code, mods, &m) != 0))
 		return false;
-	tl_compose_reset(&a->compose);
-	if (shortcut || code != TL_KEY_BACKSPACE)
+	tam_vte_compose_reset(&a->compose);
+	if (shortcut || code != TAM_VTE_KEY_BACKSPACE)
 		return false;
 	if (a->keys_mode)
-		trace_key(a, code, TL_KEY_PRESS, &m, NULL, 0, "compose-cancel");
+		trace_key(a, code, TAM_VTE_KEY_PRESS, &m, NULL, 0, "compose-cancel");
 	return true;
 }
 
 static void on_key(void *ud, uint32_t code, bool pressed)
 {
 	struct tl_session *a = ud;
-	tl_kbd_key(&a->kbd, code, pressed);
+	tam_vte_kbd_key(&a->kbd, code, pressed);
 	update_cursor_shape(a);
 	if (!pressed) {
 		if (code == a->repeat_code)
@@ -1297,30 +1302,30 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		if (code == a->shortcut_code && a->shortcut_code != 0) {
 			a->shortcut_code = 0;
 			if (a->keys_mode) {
-				struct tl_key_modes m = key_modes(a);
-				trace_key(a, code, TL_KEY_RELEASE, &m,
+				struct tam_vte_key_modes m = key_modes(a);
+				trace_key(a, code, TAM_VTE_KEY_RELEASE, &m,
 					NULL, 0, NULL);
 			}
 			return;
 		}
-		if ((tl_term_kitty_kbd_flags(&a->term) & TL_KITTY_EVENTS) ||
+		if ((tam_vte_term_kitty_kbd_flags(&a->term) & TAM_VTE_KITTY_EVENTS) ||
 		    a->keys_mode)
-			send_key(a, code, TL_KEY_RELEASE);
+			send_key(a, code, TAM_VTE_KEY_RELEASE);
 		return;
 	}
-	unsigned mods = tl_kbd_mods(&a->kbd);
+	unsigned mods = tam_vte_kbd_mods(&a->kbd);
 	if (end_sequence(a, code, mods))
 		return;
 	if (a->close_confirm) {
-		if (code == TL_KEY_Y || code == TL_KEY_ENTER ||
-		    code == TL_KEY_KPENTER) {
+		if (code == TAM_VTE_KEY_Y || code == TAM_VTE_KEY_ENTER ||
+		    code == TAM_VTE_KEY_KPENTER) {
 			a->close_confirm = false;
 			a->closing = true;
 			return;
 		}
-		if (code == TL_KEY_ESC || code == TL_KEY_N ||
-		    (mods == TL_MOD_CTRL &&
-		     (code == TL_KEY_C || code == TL_KEY_G))) {
+		if (code == TAM_VTE_KEY_ESC || code == TAM_VTE_KEY_N ||
+		    (mods == TAM_VTE_MOD_CTRL &&
+		     (code == TAM_VTE_KEY_C || code == TAM_VTE_KEY_G))) {
 			a->close_confirm = false;
 			if (a->term.rows > 0)
 				mark_rows_dirty(a, a->term.rows - 1,
@@ -1330,41 +1335,41 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		}
 		return;
 	}
-	if (a->status_active && !tl_key_is_modifier(code)) {
+	if (a->status_active && !tam_vte_key_is_modifier(code)) {
 		a->status_active = false;
 		if (a->term.rows > 0)
 			mark_rows_dirty(a, a->term.rows - 1, a->term.rows - 1);
 		a->need_draw = true;
 	}
 	if (a->urls.active) {
-		if (code == TL_KEY_ESC ||
-		    (mods == TL_MOD_CTRL &&
-		     (code == TL_KEY_C || code == TL_KEY_G))) {
-			tl_url_end(&a->urls);
-			tl_term_mark_all(&a->term);
+		if (code == TAM_VTE_KEY_ESC ||
+		    (mods == TAM_VTE_MOD_CTRL &&
+		     (code == TAM_VTE_KEY_C || code == TAM_VTE_KEY_G))) {
+			tam_vte_url_end(&a->urls);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (code == TL_KEY_BACKSPACE) {
-			tl_url_pop(&a->urls);
-			tl_term_mark_all(&a->term);
+		if (code == TAM_VTE_KEY_BACKSPACE) {
+			tam_vte_url_pop(&a->urls);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (!tl_key_is_modifier(code) &&
-		    (mods & (TL_MOD_CTRL | TL_MOD_ALT | TL_MOD_META)) == 0) {
-			struct tl_key_modes m = key_modes(a);
-			uint32_t sym = tl_key_char(code, mods & ~TL_MOD_SHIFT,
+		if (!tam_vte_key_is_modifier(code) &&
+		    (mods & (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_ALT | TAM_VTE_MOD_META)) == 0) {
+			struct tam_vte_key_modes m = key_modes(a);
+			uint32_t sym = tam_vte_key_char(code, mods & ~TAM_VTE_MOD_SHIFT,
 				&m);
 			if (sym >= 0x20u && sym < 0x7fu) {
 				const char *uri = NULL;
-				enum tl_url_step st = tl_url_feed(&a->urls,
+				enum tam_vte_url_step st = tam_vte_url_feed(&a->urls,
 					(char)sym, &uri);
-				if (st == TL_URL_MATCHED && uri != NULL) {
-					char copy[TL_LINK_URI_MAX + 1];
+				if (st == TAM_VTE_URL_MATCHED && uri != NULL) {
+					char copy[TAM_VTE_LINK_URI_MAX + 1];
 					snprintf(copy, sizeof(copy), "%s", uri);
-					tl_url_end(&a->urls);
-					if (mods & TL_MOD_SHIFT) {
+					tam_vte_url_end(&a->urls);
+					if (mods & TAM_VTE_MOD_SHIFT) {
 						size_t n = strlen(copy);
 						tl_window_set_clipboard(&a->win,
 							copy, n);
@@ -1373,10 +1378,10 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 					} else {
 						(void)tl_action_open_url(copy);
 					}
-					tl_term_mark_all(&a->term);
+					tam_vte_term_mark_all(&a->term);
 					draw(a, false);
-				} else if (st == TL_URL_PENDING) {
-					tl_term_mark_all(&a->term);
+				} else if (st == TAM_VTE_URL_PENDING) {
+					tam_vte_term_mark_all(&a->term);
 					draw(a, false);
 				}
 			}
@@ -1384,11 +1389,11 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		return;
 	}
 	if (a->search.active) {
-		if (code == TL_KEY_ESC ||
-		    (mods == TL_MOD_CTRL &&
-		     (code == TL_KEY_C || code == TL_KEY_G))) {
+		if (code == TAM_VTE_KEY_ESC ||
+		    (mods == TAM_VTE_MOD_CTRL &&
+		     (code == TAM_VTE_KEY_C || code == TAM_VTE_KEY_G))) {
 			int saved = a->search.saved_view_offset;
-			tl_search_end(&a->search);
+			tam_vte_search_end(&a->search);
 			if (!a->term.alt_screen) {
 				if (saved > a->term.sb_len)
 					saved = a->term.sb_len;
@@ -1396,117 +1401,117 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 					saved = 0;
 				a->term.view_offset = saved;
 			}
-			tl_term_mark_all(&a->term);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if ((code == TL_KEY_ENTER || code == TL_KEY_KPENTER) &&
-		    (mods & TL_MOD_SHIFT) == 0) {
-			const struct tl_search_match *m =
-				tl_search_current(&a->search);
+		if ((code == TAM_VTE_KEY_ENTER || code == TAM_VTE_KEY_KPENTER) &&
+		    (mods & TAM_VTE_MOD_SHIFT) == 0) {
+			const struct tam_vte_search_match *m =
+				tam_vte_search_current(&a->search);
 			if (m != NULL) {
-				tl_sel_start(&a->sel, &a->term, m->x0, m->abs_y,
-					TL_SEL_CHAR);
-				tl_sel_update(&a->sel, &a->term, m->x1,
+				tam_vte_sel_start(&a->sel, &a->term, m->x0, m->abs_y,
+					TAM_VTE_SEL_CHAR);
+				tam_vte_sel_update(&a->sel, &a->term, m->x1,
 					m->abs_y);
-				tl_sel_end(&a->sel);
+				tam_vte_sel_end(&a->sel);
 				size_t slen = 0;
-				char *text = tl_sel_extract(&a->term, &a->sel,
+				char *text = tam_vte_sel_extract(&a->term, &a->sel,
 					&slen);
 				if (text != NULL && slen > 0)
 					tl_window_set_primary(&a->win, text,
 						slen);
 				free(text);
 			}
-			tl_search_end(&a->search);
-			tl_term_mark_all(&a->term);
+			tam_vte_search_end(&a->search);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (code == TL_KEY_UP ||
-		    ((code == TL_KEY_ENTER || code == TL_KEY_KPENTER) &&
-		     (mods & TL_MOD_SHIFT) != 0) ||
-		    (code == TL_KEY_R && (mods & TL_MOD_CTRL) != 0)) {
-			tl_search_next(&a->search, -1);
-			tl_search_sync_view(&a->search, &a->term);
-			tl_term_mark_all(&a->term);
+		if (code == TAM_VTE_KEY_UP ||
+		    ((code == TAM_VTE_KEY_ENTER || code == TAM_VTE_KEY_KPENTER) &&
+		     (mods & TAM_VTE_MOD_SHIFT) != 0) ||
+		    (code == TAM_VTE_KEY_R && (mods & TAM_VTE_MOD_CTRL) != 0)) {
+			tam_vte_search_next(&a->search, -1);
+			tam_vte_search_sync_view(&a->search, &a->term);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (code == TL_KEY_DOWN ||
-		    (mods == TL_MOD_CTRL &&
-		     (code == TL_KEY_S || code == TL_KEY_N))) {
-			tl_search_next(&a->search, 1);
-			tl_search_sync_view(&a->search, &a->term);
-			tl_term_mark_all(&a->term);
+		if (code == TAM_VTE_KEY_DOWN ||
+		    (mods == TAM_VTE_MOD_CTRL &&
+		     (code == TAM_VTE_KEY_S || code == TAM_VTE_KEY_N))) {
+			tam_vte_search_next(&a->search, 1);
+			tam_vte_search_sync_view(&a->search, &a->term);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (code == TL_KEY_BACKSPACE) {
-			tl_search_pop_cp(&a->search, &a->term);
-			tl_search_sync_view(&a->search, &a->term);
-			tl_term_mark_all(&a->term);
+		if (code == TAM_VTE_KEY_BACKSPACE) {
+			tam_vte_search_pop_cp(&a->search, &a->term);
+			tam_vte_search_sync_view(&a->search, &a->term);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (mods == TL_MOD_CTRL && code == TL_KEY_W) {
-			tl_search_pop_word(&a->search, &a->term);
-			tl_search_sync_view(&a->search, &a->term);
-			tl_term_mark_all(&a->term);
+		if (mods == TAM_VTE_MOD_CTRL && code == TAM_VTE_KEY_W) {
+			tam_vte_search_pop_word(&a->search, &a->term);
+			tam_vte_search_sync_view(&a->search, &a->term);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (mods == TL_MOD_CTRL && code == TL_KEY_U) {
-			tl_search_clear_query(&a->search, &a->term);
-			tl_term_mark_all(&a->term);
+		if (mods == TAM_VTE_MOD_CTRL && code == TAM_VTE_KEY_U) {
+			tam_vte_search_clear_query(&a->search, &a->term);
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 			return;
 		}
-		if (!tl_key_is_modifier(code) &&
-		    (mods & (TL_MOD_CTRL | TL_MOD_ALT | TL_MOD_META)) == 0) {
-			struct tl_key_modes m = key_modes(a);
-			uint32_t sym = tl_key_char(code, mods, &m);
-			if (sym != 0 && !(sym & TL_KEY_DEAD_BIT)) {
-				tl_search_push_cp(&a->search, &a->term, sym);
-				tl_search_sync_view(&a->search, &a->term);
-				tl_term_mark_all(&a->term);
+		if (!tam_vte_key_is_modifier(code) &&
+		    (mods & (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_ALT | TAM_VTE_MOD_META)) == 0) {
+			struct tam_vte_key_modes m = key_modes(a);
+			uint32_t sym = tam_vte_key_char(code, mods, &m);
+			if (sym != 0 && !(sym & TAM_VTE_KEY_DEAD_BIT)) {
+				tam_vte_search_push_cp(&a->search, &a->term, sym);
+				tam_vte_search_sync_view(&a->search, &a->term);
+				tam_vte_term_mark_all(&a->term);
 				draw(a, false);
 			}
 		}
 		return;
 	}
 	int page = a->term.rows / 2 > 0 ? a->term.rows / 2 : 1;
-	if (code == TL_KEY_R && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) {
+	if (code == TAM_VTE_KEY_R && mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT)) {
 		trace_shortcut(a, code, "search");
-		tl_url_end(&a->urls);
-		tl_search_start(&a->search, &a->term);
-		tl_term_mark_all(&a->term);
+		tam_vte_url_end(&a->urls);
+		tam_vte_search_start(&a->search, &a->term);
+		tam_vte_term_mark_all(&a->term);
 		draw(a, false);
 		return;
 	}
-	if (code == TL_KEY_O && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) {
+	if (code == TAM_VTE_KEY_O && mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT)) {
 		trace_shortcut(a, code, "url-mode");
-		tl_search_end(&a->search);
-		if (tl_url_start(&a->urls, &a->term) > 0) {
-			tl_term_mark_all(&a->term);
+		tam_vte_search_end(&a->search);
+		if (tam_vte_url_start(&a->urls, &a->term) > 0) {
+			tam_vte_term_mark_all(&a->term);
 			draw(a, false);
 		}
 		return;
 	}
-	if (code == TL_KEY_S && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) {
+	if (code == TAM_VTE_KEY_S && mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT)) {
 		trace_shortcut(a, code, "save-scrollback");
 		save_scrollback(a);
 		return;
 	}
-	if (code == TL_KEY_PAGEUP && mods == TL_MOD_SHIFT) {
+	if (code == TAM_VTE_KEY_PAGEUP && mods == TAM_VTE_MOD_SHIFT) {
 		trace_shortcut(a, code, "scroll-up");
-		tl_term_scroll_view(&a->term, page);
+		tam_vte_term_scroll_view(&a->term, page);
 		draw(a, false);
 		return;
 	}
-	if (code == TL_KEY_PAGEDOWN && mods == TL_MOD_SHIFT) {
+	if (code == TAM_VTE_KEY_PAGEDOWN && mods == TAM_VTE_MOD_SHIFT) {
 		trace_shortcut(a, code, "scroll-down");
-		tl_term_scroll_view(&a->term, -page);
+		tam_vte_term_scroll_view(&a->term, -page);
 		draw(a, false);
 		return;
 	}
@@ -1514,112 +1519,112 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 	 * mouse-reporting app owns the wheel/keys (e.g. tam-clam at its
 	 * prompt). On the alternate screen or under mouse reporting the
 	 * key still goes to the child (less, editors), which consumes it. */
-	if (code == TL_KEY_PAGEUP && mods == 0 &&
+	if (code == TAM_VTE_KEY_PAGEUP && mods == 0 &&
 	    !a->term.alt_screen && !mouse_reporting(a)) {
 		trace_shortcut(a, code, "scroll-up");
-		tl_term_scroll_view(&a->term, page);
+		tam_vte_term_scroll_view(&a->term, page);
 		draw(a, false);
 		return;
 	}
-	if (code == TL_KEY_PAGEDOWN && mods == 0 &&
+	if (code == TAM_VTE_KEY_PAGEDOWN && mods == 0 &&
 	    !a->term.alt_screen && !mouse_reporting(a)) {
 		trace_shortcut(a, code, "scroll-down");
-		tl_term_scroll_view(&a->term, -page);
+		tam_vte_term_scroll_view(&a->term, -page);
 		draw(a, false);
 		return;
 	}
-	if ((code == TL_KEY_C && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) ||
-	    (code == TL_KEY_INSERT && mods == TL_MOD_CTRL)) {
+	if ((code == TAM_VTE_KEY_C && mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT)) ||
+	    (code == TAM_VTE_KEY_INSERT && mods == TAM_VTE_MOD_CTRL)) {
 		trace_shortcut(a, code, "copy");
 		size_t len = 0;
-		char *text = tl_sel_extract(&a->term, &a->sel, &len);
+		char *text = tam_vte_sel_extract(&a->term, &a->sel, &len);
 		if (text != NULL && len > 0)
 			tl_window_set_clipboard(&a->win, text, len);
 		free(text);
 		return;
 	}
-	if (code == TL_KEY_V && mods == (TL_MOD_CTRL | TL_MOD_SHIFT)) {
+	if (code == TAM_VTE_KEY_V && mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT)) {
 		trace_shortcut(a, code, "paste");
-		tl_term_reset_view(&a->term);
+		tam_vte_term_reset_view(&a->term);
 		start_paste(a, false);
 		return;
 	}
-	if (code == TL_KEY_INSERT && mods == TL_MOD_SHIFT) {
+	if (code == TAM_VTE_KEY_INSERT && mods == TAM_VTE_MOD_SHIFT) {
 		trace_shortcut(a, code, "paste");
-		tl_term_reset_view(&a->term);
+		tam_vte_term_reset_view(&a->term);
 		start_paste(a, false);
 		return;
 	}
-	if (!tl_key_is_modifier(code))
-		tl_term_reset_view(&a->term);
+	if (!tam_vte_key_is_modifier(code))
+		tam_vte_term_reset_view(&a->term);
 
-	bool ctrl_alt_meta = (mods & (TL_MOD_CTRL | TL_MOD_ALT | TL_MOD_META)) != 0;
-	if (!ctrl_alt_meta && code == TL_KEY_COMPOSE) {
+	bool ctrl_alt_meta = (mods & (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_ALT | TAM_VTE_MOD_META)) != 0;
+	if (!ctrl_alt_meta && code == TAM_VTE_KEY_COMPOSE) {
 		uint32_t dummy = 0;
-		(void)tl_compose_feed(&a->compose, TL_COMPOSE_START, &dummy);
+		(void)tam_vte_compose_feed(&a->compose, TAM_VTE_COMPOSE_START, &dummy);
 		if (a->keys_mode) {
-			struct tl_key_modes m = key_modes(a);
-			trace_key(a, code, TL_KEY_PRESS, &m, NULL, 0,
+			struct tam_vte_key_modes m = key_modes(a);
+			trace_key(a, code, TAM_VTE_KEY_PRESS, &m, NULL, 0,
 				"compose");
 		}
 		return;
 	}
-	if (tl_compose_active(&a->compose) && code == TL_KEY_ESC) {
-		tl_compose_reset(&a->compose);
+	if (tam_vte_compose_active(&a->compose) && code == TAM_VTE_KEY_ESC) {
+		tam_vte_compose_reset(&a->compose);
 		if (a->keys_mode) {
-			struct tl_key_modes m = key_modes(a);
-			trace_key(a, code, TL_KEY_PRESS, &m, NULL, 0,
+			struct tam_vte_key_modes m = key_modes(a);
+			trace_key(a, code, TAM_VTE_KEY_PRESS, &m, NULL, 0,
 				"compose-cancel");
 		}
 		return;
 	}
-	if (!ctrl_alt_meta && !tl_key_is_modifier(code)) {
-		struct tl_key_modes m = key_modes(a);
-		uint32_t sym = tl_key_char(code, mods, &m);
+	if (!ctrl_alt_meta && !tam_vte_key_is_modifier(code)) {
+		struct tam_vte_key_modes m = key_modes(a);
+		uint32_t sym = tam_vte_key_char(code, mods, &m);
 		if (sym != 0 &&
-		    ((sym & TL_KEY_DEAD_BIT) != 0 ||
-		     tl_compose_active(&a->compose))) {
+		    ((sym & TAM_VTE_KEY_DEAD_BIT) != 0 ||
+		     tam_vte_compose_active(&a->compose))) {
 			uint32_t cp = 0;
-			enum tl_compose_status st =
-				tl_compose_feed(&a->compose, sym, &cp);
+			enum tam_vte_compose_status st =
+				tam_vte_compose_feed(&a->compose, sym, &cp);
 			/* No rule accepts this key. Take it as if no sequence
 			 * had been pending: a dead key starts a new one, and
 			 * anything else is typed below. */
-			if (st == TL_COMPOSE_CANCELLED)
-				st = tl_compose_feed(&a->compose, sym, &cp);
-			if (st == TL_COMPOSE_PENDING) {
+			if (st == TAM_VTE_COMPOSE_CANCELLED)
+				st = tam_vte_compose_feed(&a->compose, sym, &cp);
+			if (st == TAM_VTE_COMPOSE_PENDING) {
 				if (a->keys_mode) {
-					const char *dn = tl_dead_key_name(sym);
-					trace_key(a, code, TL_KEY_PRESS, &m,
+					const char *dn = tam_vte_dead_key_name(sym);
+					trace_key(a, code, TAM_VTE_KEY_PRESS, &m,
 						NULL, 0,
 						dn != NULL ? dn : "compose");
 				}
 				return;
 			}
-			if (st == TL_COMPOSE_DONE) {
-				char seq[TL_KEY_SEQ_MAX];
-				size_t n = tl_key_encode_text(cp, seq);
+			if (st == TAM_VTE_COMPOSE_DONE) {
+				char seq[TAM_VTE_KEY_SEQ_MAX];
+				size_t n = tam_vte_key_encode_text(cp, seq);
 				if (n > 0)
-					(void)tl_pty_queue(&a->pty, seq, n);
+					(void)tam_vte_pty_queue(&a->pty, seq, n);
 				if (a->keys_mode) {
 					char note[32];
 					snprintf(note, sizeof(note),
 						"composed U+%04X", cp);
-					trace_key(a, code, TL_KEY_PRESS, &m,
+					trace_key(a, code, TAM_VTE_KEY_PRESS, &m,
 						seq, n, note);
 				}
 				return;
 			}
 		}
 	}
-	if (!tl_key_is_modifier(code) && a->sel.active) {
-		tl_sel_clear(&a->sel);
-		tl_term_mark_all(&a->term);
+	if (!tam_vte_key_is_modifier(code) && a->sel.active) {
+		tam_vte_sel_clear(&a->sel);
+		tam_vte_term_mark_all(&a->term);
 		draw(a, false);
 	}
 
-	send_key(a, code, TL_KEY_PRESS);
-	if (!tl_key_is_modifier(code) && a->repeat_rate > 0) {
+	send_key(a, code, TAM_VTE_KEY_PRESS);
+	if (!tam_vte_key_is_modifier(code) && a->repeat_rate > 0) {
 		a->repeat_code = code;
 		clock_gettime(CLOCK_MONOTONIC, &a->repeat_at);
 		ts_add_ms(&a->repeat_at, a->repeat_delay);
@@ -1631,11 +1636,11 @@ static void update_hover_link(struct tl_session *a)
 	uint32_t lid = 0;
 	if (a->ptr_inside && !a->ptr_in_header && !a->ptr_in_footer) {
 		int row_cols = 0;
-		const struct tl_cell *row = tl_term_abs_row(&a->term,
+		const struct tam_vte_cell *row = tam_vte_term_abs_row(&a->term,
 			view_abs_y(a, a->ptr_cy), &row_cols);
 		if (row != NULL && a->ptr_cx >= 0 && a->ptr_cx < row_cols) {
 			uint32_t cand = row[a->ptr_cx].link_id;
-			if (tl_term_link(&a->term, cand) != NULL)
+			if (tam_vte_term_link(&a->term, cand) != NULL)
 				lid = cand;
 		}
 	}
@@ -1697,15 +1702,15 @@ static void on_pointer_motion(void *ud, double x, double y)
 		update_cursor_shape(a);
 	}
 	if (a->sel.dragging) {
-		tl_sel_update(&a->sel, &a->term, cx, view_abs_y(a, cy));
+		tam_vte_sel_update(&a->sel, &a->term, cx, view_abs_y(a, cy));
 		a->term.full_dirty = true;
 		a->term.dirty = true;
 		draw(a, false);
 		return;
 	}
 	if (!a->ptr_in_header && !a->ptr_in_footer && mouse_reporting(a)) {
-		if (a->term.mouse_mode == TL_MOUSE_ANY ||
-		    (a->term.mouse_mode == TL_MOUSE_DRAG &&
+		if (a->term.mouse_mode == TAM_VTE_MOUSE_ANY ||
+		    (a->term.mouse_mode == TAM_VTE_MOUSE_DRAG &&
 		     a->ptr_buttons != 0)) {
 			int btn = (a->ptr_buttons & 1) ? 0 :
 				  (a->ptr_buttons & 2) ? 1 :
@@ -1761,8 +1766,8 @@ static void on_pointer_button(void *ud, uint32_t button, bool pressed,
 	}
 	if (button == TL_BTN_LEFT) {
 		if (pressed) {
-			if ((tl_kbd_mods(&a->kbd) & TL_MOD_CTRL) != 0) {
-				const char *uri = tl_term_link_uri(&a->term,
+			if ((tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_CTRL) != 0) {
+				const char *uri = tam_vte_term_link_uri(&a->term,
 					a->ptr_cx, view_abs_y(a, a->ptr_cy));
 				if (uri != NULL) {
 					(void)tl_action_open_url(uri);
@@ -1774,24 +1779,24 @@ static void on_pointer_button(void *ud, uint32_t button, bool pressed,
 			else
 				a->click_count = 1;
 			a->last_click_time = time;
-			enum tl_sel_kind kind =
-				a->click_count == 2 ? TL_SEL_WORD :
-				a->click_count == 3 ? TL_SEL_LINE : TL_SEL_CHAR;
-			tl_sel_start(&a->sel, &a->term, a->ptr_cx,
+			enum tam_vte_sel_kind kind =
+				a->click_count == 2 ? TAM_VTE_SEL_WORD :
+				a->click_count == 3 ? TAM_VTE_SEL_LINE : TAM_VTE_SEL_CHAR;
+			tam_vte_sel_start(&a->sel, &a->term, a->ptr_cx,
 				view_abs_y(a, a->ptr_cy), kind);
 			a->term.full_dirty = true;
 			a->term.dirty = true;
 			draw(a, false);
 		} else if (a->sel.dragging) {
-			tl_sel_end(&a->sel);
+			tam_vte_sel_end(&a->sel);
 			size_t len = 0;
-			char *text = tl_sel_extract(&a->term, &a->sel, &len);
+			char *text = tam_vte_sel_extract(&a->term, &a->sel, &len);
 			if (text != NULL && len > 0)
 				tl_window_set_primary(&a->win, text, len);
 			free(text);
 		}
 	} else if (button == TL_BTN_MIDDLE && pressed) {
-		tl_term_reset_view(&a->term);
+		tam_vte_term_reset_view(&a->term);
 		start_paste(a, true);
 	}
 }
@@ -1815,7 +1820,7 @@ static void on_pointer_axis(void *ud, uint32_t axis, double value,
 			send_mouse(a, cb, a->ptr_cx, a->ptr_cy, false);
 		return;
 	}
-	tl_term_scroll_view(&a->term, -notches * 3);
+	tam_vte_term_scroll_view(&a->term, -notches * 3);
 	draw(a, false);
 }
 
@@ -1823,7 +1828,7 @@ static void on_focus_in(void *ud, const uint32_t *codes, size_t n)
 {
 	struct tl_session *a = ud;
 	tl_display_repeat_info(&a->srv->dpy, &a->repeat_rate, &a->repeat_delay);
-	tl_kbd_enter(&a->kbd, codes, n);
+	tam_vte_kbd_enter(&a->kbd, codes, n);
 	a->focused = true;
 	a->title_check_needed = true;
 	draw(a, false);
@@ -1832,12 +1837,12 @@ static void on_focus_in(void *ud, const uint32_t *codes, size_t n)
 static void on_focus_out(void *ud)
 {
 	struct tl_session *a = ud;
-	tl_kbd_leave(&a->kbd);
-	tl_compose_reset(&a->compose);
+	tam_vte_kbd_leave(&a->kbd);
+	tam_vte_compose_reset(&a->compose);
 	a->repeat_code = 0;
 	if (a->sel.active) {
-		tl_sel_clear(&a->sel);
-		tl_term_mark_all(&a->term);
+		tam_vte_sel_clear(&a->sel);
+		tam_vte_term_mark_all(&a->term);
 	}
 	a->focused = false;
 	draw(a, false);
@@ -1845,7 +1850,7 @@ static void on_focus_out(void *ud)
 
 static void on_modifiers(void *ud, uint32_t depressed, uint32_t locked)
 {
-	tl_kbd_modifiers(&((struct tl_session *)ud)->kbd, depressed, locked);
+	tam_vte_kbd_modifiers(&((struct tl_session *)ud)->kbd, depressed, locked);
 }
 
 static void on_repeat_info(void *ud, int32_t rate, int32_t delay)
@@ -1875,7 +1880,7 @@ static void on_ime_preedit(void *ud, const char *text, int32_t cursor_begin,
 			memcpy(a->preedit_text, text, n + 1);
 		a->preedit_cbeg = cursor_begin;
 		a->preedit_cend = cursor_end;
-		tl_compose_reset(&a->compose);
+		tam_vte_compose_reset(&a->compose);
 		if (a->keys_mode)
 			trace_ime(a, "preedit", text, n, cursor_begin,
 				cursor_end);
@@ -1894,20 +1899,20 @@ static void on_ime_commit(void *ud, const char *text, size_t len)
 	if (text == NULL || len == 0)
 		return;
 	if (a->search.active) {
-		tl_search_push_utf8(&a->search, &a->term, text, len);
-		tl_search_sync_view(&a->search, &a->term);
-		tl_term_mark_all(&a->term);
+		tam_vte_search_push_utf8(&a->search, &a->term, text, len);
+		tam_vte_search_sync_view(&a->search, &a->term);
+		tam_vte_term_mark_all(&a->term);
 		draw(a, false);
 		return;
 	}
 	if (a->urls.active)
 		return;
-	tl_term_reset_view(&a->term);
-	tl_compose_reset(&a->compose);
+	tam_vte_term_reset_view(&a->term);
+	tam_vte_compose_reset(&a->compose);
 	if (text_needs_paste(text, len))
 		paste_text(a, text, len);
 	else
-		(void)tl_pty_queue(&a->pty, text, len);
+		(void)tam_vte_pty_queue(&a->pty, text, len);
 	if (a->keys_mode)
 		trace_ime(a, "commit", text, len, 0, 0);
 }
@@ -1938,9 +1943,9 @@ static bool read_pty(struct tl_session *a)
 	for (int i = 0; i < 4; i++) {
 		ssize_t n = read(a->pty.master, buf, sizeof(buf));
 		if (n > 0) {
-			tl_term_feed(&a->term, buf, (size_t)n);
+			tam_vte_term_feed(&a->term, buf, (size_t)n);
 			if (a->term.cleared) {
-				tl_sel_clear(&a->sel);
+				tam_vte_sel_clear(&a->sel);
 				a->term.cleared = false;
 			}
 			continue;
@@ -2022,22 +2027,22 @@ static int session_create(struct tl_server *srv,
 	const char *want_layout =
 		(req->layout_name != NULL && req->layout_name[0] != '\0') ?
 		req->layout_name : a->cfg.layout;
-	a->key_layout = tl_layout_find(want_layout);
+	a->key_layout = tam_vte_layout_find(want_layout);
 	if (a->key_layout == NULL) {
 		snprintf(err, errlen, "unknown layout: %s", want_layout);
 		free(a);
 		return -1;
 	}
-	tl_kbd_init(&a->kbd);
-	tl_kbd_set_layout(&a->kbd, a->key_layout);
-	tl_compose_init(&a->compose);
+	tam_vte_kbd_init(&a->kbd);
+	tam_vte_kbd_set_layout(&a->kbd, a->key_layout);
+	tam_vte_compose_init(&a->compose);
 	tl_display_repeat_info(&srv->dpy, &a->repeat_rate, &a->repeat_delay);
 
 	const char *want_font =
 		(req->font_path != NULL && req->font_path[0] != '\0') ?
 		req->font_path :
 		(a->cfg.font[0] != '\0' ? a->cfg.font : NULL);
-	const char *resolved_font = tl_font_find(want_font);
+	const char *resolved_font = tam_vte_font_find(want_font);
 	if (resolved_font == NULL) {
 		snprintf(err, errlen, "no font found; use --font FILE");
 		free(a);
@@ -2047,30 +2052,31 @@ static int session_create(struct tl_server *srv,
 	a->pt = (req->flags & TL_IPC_F_PT_SET) ? req->pt : a->cfg.size;
 	a->scale120 = 120;
 
-	struct tl_font_key fkey;
+	struct tam_vte_font_key fkey;
 	build_font_key(a, &fkey);
-	a->font = tl_font_cache_acquire(&srv->fonts, &fkey, err, errlen);
+	a->font = tam_vte_font_cache_acquire(&srv->fonts, &fkey, err, errlen);
 	if (a->font == NULL) {
 		free(a);
 		return -1;
 	}
-	if (tl_term_init(&a->term, DEFAULT_COLS, DEFAULT_ROWS) != 0) {
+	if (tam_vte_term_init(&a->term, DEFAULT_COLS, DEFAULT_ROWS) != 0) {
 		snprintf(err, errlen, "out of memory");
-		tl_font_cache_release(&srv->fonts, a->font);
+		tam_vte_font_cache_release(&srv->fonts, a->font);
 		free(a);
 		return -1;
 	}
-	tl_term_set_palette(&a->term, &a->cfg.pal);
-	tl_term_set_graphemes(&a->term, a->cfg.graphemes);
-	tl_term_set_osc52_policy(&a->term,
+	tam_vte_term_set_identity(&a->term, "tam-last", TL_VERSION);
+	tam_vte_term_set_palette(&a->term, &a->cfg.pal);
+	tam_vte_term_set_graphemes(&a->term, a->cfg.graphemes);
+	tam_vte_term_set_osc52_policy(&a->term,
 		(req->flags & TL_IPC_F_OSC52_SET) ?
-		(enum tl_osc52_policy)req->osc52 : a->cfg.osc52);
+		(enum tam_vte_osc52_policy)req->osc52 : a->cfg.osc52);
 	a->notify_policy = (req->flags & TL_IPC_F_NOTIFY_SET) ?
 		(enum tl_notify_policy)req->notify : a->cfg.notify;
 
 	a->pad = a->pad_logical;
 	int init_rows = DEFAULT_ROWS + (a->keys_mode ? TL_KEYS_BAR_ROWS : 0);
-	int init_hh = a->cfg.header ? tl_header_height(a->font, a->pad) : 0;
+	int init_hh = a->cfg.header ? tam_vte_header_height(a->font, a->pad) : 0;
 	a->header_h = init_hh;
 	a->width = a->lw = DEFAULT_COLS * a->font->cell_w + 2 * a->pad_logical;
 	a->height = a->lh = init_hh + init_rows * a->font->cell_h +
@@ -2081,11 +2087,11 @@ static int session_create(struct tl_server *srv,
 		req->term_name : (a->cfg.term[0] != '\0' ? a->cfg.term : NULL);
 	char *const *cmd = (req->argc > 0 && req->argv != NULL) ?
 		req->argv : NULL;
-	if (tl_pty_spawn_in(&a->pty, cmd, want_term, req->cwd, req->shell,
+	if (tam_vte_pty_spawn_in(&a->pty, "tam-last", cmd, want_term, req->cwd, req->shell,
 		    a->term.cols, a->term.rows, a->width, a->height - init_hh,
 		    err, errlen) != 0) {
-		tl_term_free(&a->term);
-		tl_font_cache_release(&srv->fonts, a->font);
+		tam_vte_term_free(&a->term);
+		tam_vte_font_cache_release(&srv->fonts, a->font);
 		free(a);
 		return -1;
 	}
@@ -2093,9 +2099,9 @@ static int session_create(struct tl_server *srv,
 		    &events, a) != 0) {
 		snprintf(err, errlen, "%s", srv->dpy.err);
 		kill(-a->pty.pid, SIGHUP);
-		tl_pty_close(&a->pty);
-		tl_term_free(&a->term);
-		tl_font_cache_release(&srv->fonts, a->font);
+		tam_vte_pty_close(&a->pty);
+		tam_vte_term_free(&a->term);
+		tam_vte_font_cache_release(&srv->fonts, a->font);
 		free(a);
 		return -1;
 	}
@@ -2126,8 +2132,8 @@ static void session_destroy(struct tl_server *srv, size_t idx)
 		close(a->client_fd);
 		a->client_fd = -1;
 	}
-	tl_search_free(&a->search);
-	tl_url_end(&a->urls);
+	tam_vte_search_free(&a->search);
+	tam_vte_url_end(&a->urls);
 	if (a->paste_fd >= 0)
 		close(a->paste_fd);
 	if (a->osc52_fd >= 0)
@@ -2137,9 +2143,9 @@ static void session_destroy(struct tl_server *srv, size_t idx)
 	free(a->buf_dirty[0]);
 	free(a->buf_dirty[1]);
 	tl_window_close(&a->win);
-	tl_pty_close(&a->pty);
-	tl_term_free(&a->term);
-	tl_font_cache_release(&srv->fonts, a->font);
+	tam_vte_pty_close(&a->pty);
+	tam_vte_term_free(&a->term);
+	tam_vte_font_cache_release(&srv->fonts, a->font);
 	free(a);
 
 	for (size_t j = idx + 1; j < srv->nsessions; j++)
@@ -2300,7 +2306,7 @@ static int run_server_loop(struct tl_server *srv)
 			handle_term_osc(a);
 			update_sync_timer(a);
 			if (a->term.reply_len > 0) {
-				(void)tl_pty_queue(&a->pty, a->term.reply,
+				(void)tam_vte_pty_queue(&a->pty, a->term.reply,
 					a->term.reply_len);
 				a->term.reply_len = 0;
 			}
@@ -2308,7 +2314,7 @@ static int run_server_loop(struct tl_server *srv)
 			if ((a->term.dirty || a->need_draw) &&
 			    !a->term.sync_output)
 				draw(a, false);
-			int pm = a->pty_open ? tl_pty_flush(&a->pty) : 0;
+			int pm = a->pty_open ? tam_vte_pty_flush(&a->pty) : 0;
 			if (pm < 0)
 				a->pty_open = false;
 			pty_more[i] = pm > 0;
@@ -2494,7 +2500,7 @@ static int run_server_loop(struct tl_server *srv)
 			struct tl_session *a = srv->sessions[i];
 			if (a->repeat_code != 0 && a->focused &&
 			    ms_until(&a->repeat_at) == 0) {
-				send_key(a, a->repeat_code, TL_KEY_REPEAT);
+				send_key(a, a->repeat_code, TAM_VTE_KEY_REPEAT);
 				ts_add_ms(&a->repeat_at, 1000 / a->repeat_rate);
 			}
 			if (a->term.sync_output && a->sync_armed &&
@@ -2545,7 +2551,7 @@ static int run_server_loop(struct tl_server *srv)
 			unlink(srv->socket_path);
 	}
 	tl_display_close(&srv->dpy);
-	tl_font_cache_free(&srv->fonts);
+	tam_vte_font_cache_free(&srv->fonts);
 	return is_server ? 0 : srv->last_exit_status;
 }
 
@@ -2560,7 +2566,7 @@ int main(int argc, char **argv)
 	const char *font_path = NULL;
 	const char *layout_name = NULL;
 	const char *term_name = NULL;
-	enum tl_osc52_policy osc52_cli = TL_OSC52_WRITE;
+	enum tam_vte_osc52_policy osc52_cli = TAM_VTE_OSC52_WRITE;
 	bool osc52_set = false;
 	enum tl_notify_policy notify_cli = TL_NOTIFY_UNFOCUSED;
 	bool notify_set = false;
@@ -2719,7 +2725,7 @@ int main(int argc, char **argv)
 	srv.listen_fd = -1;
 	for (size_t i = 0; i < TL_SERVER_MAX_PENDING; i++)
 		srv.pending[i].fd = -1;
-	tl_font_cache_init(&srv.fonts);
+	tam_vte_font_cache_init(&srv.fonts);
 	tl_actions_init(&srv.actions);
 
 	if (tl_display_open(&srv.dpy) != 0) {
@@ -2754,7 +2760,7 @@ int main(int argc, char **argv)
 		if (session_create(&srv, &req, -1, err, sizeof(err)) != 0) {
 			fprintf(stderr, "tam-last: %s\n", err);
 			tl_display_close(&srv.dpy);
-			tl_font_cache_free(&srv.fonts);
+			tam_vte_font_cache_free(&srv.fonts);
 			return 1;
 		}
 	}

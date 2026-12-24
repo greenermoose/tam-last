@@ -5,7 +5,7 @@
 
 #include <stddef.h>
 
-#include "tam-last/render.h"
+#include <tam_vte_render.h>
 
 enum tl_notify_policy {
 	TL_NOTIFY_UNFOCUSED = 0, /* default: deliver only when window unfocused */
@@ -23,17 +23,17 @@ struct tl_config {
 	char term[64];
 	float size;
 	int pad;
-	enum tl_osc52_policy osc52;
+	enum tam_vte_osc52_policy osc52;
 	enum tl_notify_policy notify;
 	bool confirm_close;
 	bool header;
 	bool graphemes; /* grapheme clusters per cell (DEC 2027) */
-	struct tl_palette pal;
+	struct tam_vte_palette pal;
 };
 
 /* Parse an OSC 52 policy string: write/copy, disabled/none, read/paste,
  * both/copy-paste. Returns 0 on success, -1 on unknown value. */
-int tl_osc52_policy_parse(const char *s, enum tl_osc52_policy *out);
+int tl_osc52_policy_parse(const char *s, enum tam_vte_osc52_policy *out);
 
 /* Parse a notification policy string: unfocused (default), yes/always,
  * no/disabled. Returns 0 on success, -1 on unknown value. */

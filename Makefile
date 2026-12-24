@@ -40,24 +40,16 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
 LIBTAM := $(LIBTAM_PREFIX)/lib/libtam.a
 LIBTAM_KEYMAP := $(LIBTAM_PREFIX)/lib/libtam-keymap.a
-LDLIBS = $(LIBTAM_KEYMAP) $(LIBTAM) -lm
-
-# Compiled-in keyboard layouts (us first so 'include us' resolves).
-LAYOUT_SRCS = layouts/us.layout layouts/us-intl.layout layouts/dvorak.layout \
-	layouts/colemak.layout layouts/uk.layout layouts/de.layout \
-	layouts/fr.layout
+# The terminal itself (parser, grid, fonts, keys, pty, drawing).
+LIBTAM_VTE := $(LIBTAM_PREFIX)/lib/libtam-vte.a
+LIBTAMS = $(LIBTAM_VTE) $(LIBTAM_KEYMAP) $(LIBTAM)
+LDLIBS = $(LIBTAMS) -lm
 
 # Everything but main.c, so the unit tests can link it.
 CORE_SRCS = src/wl/conn.c src/wl/proto.c src/window.c src/shm.c \
-	src/font/ttf.c src/font/raster.c src/font/box.c src/font/symbols.c \
-	src/font/font.c \
-	src/config.c src/vt.c src/osc.c src/term.c src/select.c src/search.c \
-	src/url.c src/action.c src/ipc.c src/render.c \
-	src/keys/keymap.c src/keys/compose.c src/keys/encode.c \
-	src/keys/trace.c src/pty.c
-CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS)) $(B)/keys/layouts_gen.o
-TESTS = $(B)/tests/test_wire $(B)/tests/test_vt $(B)/tests/test_ttf \
-	$(B)/tests/test_keys $(B)/tests/test_render $(B)/tests/test_config \
+	src/config.c src/action.c src/ipc.c
+CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
+TESTS = $(B)/tests/test_wire $(B)/tests/test_config \
 	$(B)/tests/test_modes $(B)/tests/test_ipc \
 	$(B)/tests/test_session_keys
 
@@ -72,30 +64,19 @@ $(B)/terminfo/t/tam-last: terminfo/tam-last.ti
 	@mkdir -p $(B)/terminfo
 	$(TIC) -x -o $(B)/terminfo terminfo/tam-last.ti
 
-$(B)/gen-layouts: tools/gen-layouts.c include/tam-last/evdev.h include/tam-last/keys.h
-	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ tools/gen-layouts.c
-
-$(B)/layouts_gen.c: $(B)/gen-layouts $(LAYOUT_SRCS)
-	$(B)/gen-layouts -o $@ $(LAYOUT_SRCS)
-
-$(B)/keys/layouts_gen.o: $(B)/layouts_gen.c include/tam-last/keys.h include/tam-last/evdev.h
-	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -c -o $@ $<
-
-$(B)/tam-last: $(B)/main.o $(CORE_OBJS) $(LIBTAM_KEYMAP) $(LIBTAM)
+$(B)/tam-last: $(B)/main.o $(CORE_OBJS) $(LIBTAMS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/main.o $(CORE_OBJS) $(LDLIBS)
 
 $(B)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-# main.c, term.c, and render.c report the version, so rebuild them when VERSION changes.
-$(B)/main.o $(B)/term.o $(B)/render.o: VERSION
+# main.c reports the version, so rebuild it when VERSION changes.
+$(B)/main.o: VERSION
 
 $(B)/tests/test_session_keys: src/main.c VERSION
 
-$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM_KEYMAP) $(LIBTAM) tests/check.h
+$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAMS) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Itests $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LDLIBS)
 

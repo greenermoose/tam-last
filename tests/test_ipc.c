@@ -13,7 +13,7 @@
 #include <unistd.h>
 
 #include "check.h"
-#include "tam-last/font.h"
+#include <tam_vte_font.h>
 #include "tam-last/ipc.h"
 
 static void test_default_socket(void)
@@ -239,56 +239,56 @@ static void test_socket_lifecycle_and_handshake(void)
 
 static void test_font_cache(void)
 {
-	const char *font = tl_font_find(NULL);
+	const char *font = tam_vte_font_find(NULL);
 	if (font == NULL)
 		return; /* no system font installed in this environment */
 
-	struct tl_font_cache cache;
-	tl_font_cache_init(&cache);
+	struct tam_vte_font_cache cache;
+	tam_vte_font_cache_init(&cache);
 
-	struct tl_font_key k1;
+	struct tam_vte_font_key k1;
 	memset(&k1, 0, sizeof(k1));
 	snprintf(k1.path, sizeof(k1.path), "%s", font);
 	k1.pt_tenths = 90;
 	k1.dpi = 96;
 
 	char err[128];
-	struct tl_font *f1 = tl_font_cache_acquire(&cache, &k1, err, sizeof(err));
+	struct tam_vte_font *f1 = tam_vte_font_cache_acquire(&cache, &k1, err, sizeof(err));
 	CHECK(f1 != NULL);
-	struct tl_font *f2 = tl_font_cache_acquire(&cache, &k1, err, sizeof(err));
+	struct tam_vte_font *f2 = tam_vte_font_cache_acquire(&cache, &k1, err, sizeof(err));
 	CHECK(f2 == f1); /* exact shared instance */
 	CHECK(cache.len == 1 && cache.entries[0]->refcount == 2);
 
 	/* Different DPI creates a distinct entry. */
-	struct tl_font_key k2 = k1;
+	struct tam_vte_font_key k2 = k1;
 	k2.dpi = 144;
-	struct tl_font *f3 = tl_font_cache_acquire(&cache, &k2, err, sizeof(err));
+	struct tam_vte_font *f3 = tam_vte_font_cache_acquire(&cache, &k2, err, sizeof(err));
 	CHECK(f3 != NULL && f3 != f1);
 	CHECK(cache.len == 2);
 
-	/* Releasing keeps entries warm up to TL_FONT_CACHE_WARM. */
-	tl_font_cache_release(&cache, f1);
-	tl_font_cache_release(&cache, f2);
-	tl_font_cache_release(&cache, f3);
+	/* Releasing keeps entries warm up to TAM_VTE_FONT_CACHE_WARM. */
+	tam_vte_font_cache_release(&cache, f1);
+	tam_vte_font_cache_release(&cache, f2);
+	tam_vte_font_cache_release(&cache, f3);
 	CHECK(cache.len == 2);
 
 	/* Re-acquiring k1 hits the warm cache and returns the same pointer. */
-	struct tl_font *f4 = tl_font_cache_acquire(&cache, &k1, err, sizeof(err));
+	struct tam_vte_font *f4 = tam_vte_font_cache_acquire(&cache, &k1, err, sizeof(err));
 	CHECK(f4 == f1);
-	tl_font_cache_release(&cache, f4);
+	tam_vte_font_cache_release(&cache, f4);
 
-	/* Filling beyond TL_FONT_CACHE_WARM evicts oldest unreferenced entries. */
-	for (int i = 0; i < TL_FONT_CACHE_WARM + 3; i++) {
-		struct tl_font_key ki = k1;
+	/* Filling beyond TAM_VTE_FONT_CACHE_WARM evicts oldest unreferenced entries. */
+	for (int i = 0; i < TAM_VTE_FONT_CACHE_WARM + 3; i++) {
+		struct tam_vte_font_key ki = k1;
 		ki.pt_tenths = 80 + i * 5;
-		struct tl_font *fi = tl_font_cache_acquire(&cache, &ki, err,
+		struct tam_vte_font *fi = tam_vte_font_cache_acquire(&cache, &ki, err,
 			sizeof(err));
 		CHECK(fi != NULL);
-		tl_font_cache_release(&cache, fi);
+		tam_vte_font_cache_release(&cache, fi);
 	}
-	CHECK(cache.len == TL_FONT_CACHE_WARM);
+	CHECK(cache.len == TAM_VTE_FONT_CACHE_WARM);
 
-	tl_font_cache_free(&cache);
+	tam_vte_font_cache_free(&cache);
 	CHECK(cache.len == 0);
 }
 

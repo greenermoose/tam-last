@@ -1,6 +1,8 @@
 # P6: Post-1.0 isolation and embedding (1.1.x)
 
-**Status:** not started.
+**Status:** the terminal core moved to `libtam-vte` in 0.3.25
+(2026-12-24), ahead of the rest of this plan, because `tam-balm` is its
+first other user. The snapshot interface in 1.1.1 is not started.
 
 ## Goal
 

@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.24` (branch `dev`)
+- **Current version:** `0.3.25` (branch `dev`)
 - **Progress:** 3 of 6 phases done (PH01–PH03 done; PH04 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -93,6 +93,7 @@ Recorded on 2026-11-28:
 | **0.3.22** | Find the icon font in Gentoo's folder | Done (2026-12-22) |
 | **0.3.23** | Dock the OSC 7777 footer flush to the bottom edge matching the window header chrome and focus dimming | Done (2026-12-23) |
 | **0.3.24** | Treat inserted multiline/control IME text as a paste with bracketed paste when enabled (KB05) | Done (2026-12-24) |
+| **0.3.25** | Move the terminal core to `libtam-vte`, shared with `tam-balm` | Done (2026-12-24) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)
@@ -106,7 +107,7 @@ Recorded on 2026-11-28:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **1.1.0** | Server-mode per-window OOM/cgroup isolation (optional user scope, zero library deps) | Planned |
-| **1.1.1** | Headless VT + frame-snapshot boundary (`vt.c`/`term.c` extractable as a `libtam` module) | Planned |
+| **1.1.1** | Headless VT + frame-snapshot boundary (`vt.c`/`term.c` extractable as a `libtam` module) | Extraction done early in 0.3.25 for `tam-balm`; snapshot interface planned |
 
 ## Keyboard slices · [P08](plans/P08-keyboard-input.md)
 
@@ -116,7 +117,7 @@ layout. Say "Do the next work slice for tam-last" to continue.
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.24** | Treat inserted multiline text as a paste (KB05) | Done (2026-12-24) |
-| **0.3.25** | Follow the session keyboard layout (KB19) | Planned |
+| **0.3.26** | Follow the session keyboard layout (KB19) | Planned |
 
 ## How a milestone is done
 

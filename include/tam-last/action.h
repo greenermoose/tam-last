@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <time.h>
 
-#include "tam-last/term.h"
+#include <tam_vte_term.h>
 
 #define TL_ACTION_MAX_PROCS 4
 #define TL_NOTIFY_TIMEOUT_MS 3000
@@ -27,10 +27,10 @@ void tl_actions_init(struct tl_actions *act);
 /* Launch notify-send for n with a timeout_ms deadline (<= 0 uses default).
  * cmd_override is NULL in production (uses "notify-send") or a test binary.
  * Returns 0 if spawned, -1 if dropped (busy cap, empty, or fork error). */
-int tl_action_notify(struct tl_actions *act, const struct tl_notify *n,
+int tl_action_notify(struct tl_actions *act, const struct tam_vte_notify *n,
 	const char *cmd_override, int timeout_ms);
 
-/* Validate uri with tl_url_is_safe() and launch xdg-open detached.
+/* Validate uri with tam_vte_url_is_safe() and launch xdg-open detached.
  * Returns 0 on success, -1 on unsafe URI or fork failure. */
 int tl_action_open_url(const char *uri);
 

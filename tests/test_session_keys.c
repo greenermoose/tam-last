@@ -73,7 +73,7 @@ static bool pty_received(struct tl_session *a, int slave_fd, const char *want)
 
 	for (int iter = 0; iter < 64; iter++) {
 		if (a->pty.out_len > 0)
-			(void)tl_pty_flush(&a->pty);
+			(void)tam_vte_pty_flush(&a->pty);
 		ssize_t n = read(slave_fd, got + got_len,
 			sizeof(got) - got_len);
 		if (n > 0) {
@@ -117,9 +117,9 @@ static void test_ime_commit_pty(void)
 	memset(&a, 0, sizeof(a));
 	a.paste_fd = -1;
 	a.pty.master = -1;
-	CHECK(tl_term_init(&a.term, DEFAULT_COLS, DEFAULT_ROWS) == 0);
-	tl_compose_init(&a.compose);
-	a.key_layout = tl_layout_find("us-intl");
+	CHECK(tam_vte_term_init(&a.term, DEFAULT_COLS, DEFAULT_ROWS) == 0);
+	tam_vte_compose_init(&a.compose);
+	a.key_layout = tam_vte_layout_find("us-intl");
 	CHECK(a.key_layout != NULL);
 
 	int master_fd = -1, slave_fd = -1;
@@ -138,10 +138,10 @@ static void test_ime_commit_pty(void)
 
 	/* Single-line accented text reaches the program once without brackets
 	 * and cancels any pending local Compose sequence. */
-	press(&a, TL_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
 	on_ime_commit(&a, "\xc3\xa9", 2);
 	CHECK(pty_received(&a, slave_fd, "\xc3\xa9"));
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(pty_received(&a, slave_fd, "e"));
 
 	/* Single-line multi-code-point emoji reaches the program once without
@@ -188,7 +188,7 @@ static void test_ime_commit_pty(void)
 	close(pfd[1]);
 	a.paste_fd = pfd[0];
 	a.paste_bracketed = true;
-	(void)tl_pty_queue(&a.pty, "\x1b[200~", 6);
+	(void)tam_vte_pty_queue(&a.pty, "\x1b[200~", 6);
 	drain_paste(&a);
 	CHECK(a.paste_fd == -1 && !a.paste_bracketed);
 	CHECK(pty_received(&a, slave_fd, "\x1b[200~x [201~y\nz\x1b[201~"));
@@ -246,84 +246,84 @@ static void test_ime_commit_pty(void)
 	close(sv[0]);
 	close(sv[1]);
 	close(slave_fd);
-	tl_pty_close(&a.pty);
+	tam_vte_pty_close(&a.pty);
 	free(a.preedit_text);
-	tl_term_free(&a.term);
+	tam_vte_term_free(&a.term);
 }
 
 int main(void)
 {
 	static struct tl_session a;
-	CHECK(tl_term_init(&a.term, DEFAULT_COLS, DEFAULT_ROWS) == 0);
-	tl_compose_init(&a.compose);
-	a.key_layout = tl_layout_find("us-intl");
+	CHECK(tam_vte_term_init(&a.term, DEFAULT_COLS, DEFAULT_ROWS) == 0);
+	tam_vte_compose_init(&a.compose);
+	a.key_layout = tam_vte_layout_find("us-intl");
 	CHECK(a.key_layout != NULL);
 
-	press(&a, TL_KEY_APOSTROPHE);
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "é"));
 
 	/* Enter ends a pending sequence and still reaches the program. */
-	press(&a, TL_KEY_APOSTROPHE);
-	press(&a, TL_KEY_ENTER);
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_ENTER);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "\re"));
-	press(&a, TL_KEY_COMPOSE);
-	press(&a, TL_KEY_KPENTER);
-	press(&a, TL_KEY_C);
-	press(&a, TL_KEY_EQUAL);
+	press(&a, TAM_VTE_KEY_COMPOSE);
+	press(&a, TAM_VTE_KEY_KPENTER);
+	press(&a, TAM_VTE_KEY_C);
+	press(&a, TAM_VTE_KEY_EQUAL);
 	CHECK(queued(&a, "\rc="));
 
 	/* So does any other key that types no character. */
 	static const struct { uint32_t code; const char *want; } plain[] = {
-		{ TL_KEY_LEFT, "\x1b[De" }, { TL_KEY_HOME, "\x1b[He" },
-		{ TL_KEY_DELETE, "\x1b[3~e" }, { TL_KEY_F1, "\x1bOPe" },
-		{ TL_KEY_TAB, "\te" },
-		{ TL_KEY_PAGEUP, "e" }, /* scrolls the view */
+		{ TAM_VTE_KEY_LEFT, "\x1b[De" }, { TAM_VTE_KEY_HOME, "\x1b[He" },
+		{ TAM_VTE_KEY_DELETE, "\x1b[3~e" }, { TAM_VTE_KEY_F1, "\x1bOPe" },
+		{ TAM_VTE_KEY_TAB, "\te" },
+		{ TAM_VTE_KEY_PAGEUP, "e" }, /* scrolls the view */
 	};
 	for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); i++) {
-		press(&a, TL_KEY_APOSTROPHE);
+		press(&a, TAM_VTE_KEY_APOSTROPHE);
 		press(&a, plain[i].code);
-		press(&a, TL_KEY_E);
+		press(&a, TAM_VTE_KEY_E);
 		CHECK(queued(&a, plain[i].want));
 	}
-	press(&a, TL_KEY_APOSTROPHE);
-	on_key(&a, TL_KEY_LEFTCTRL, true);
-	press(&a, TL_KEY_C);
-	on_key(&a, TL_KEY_LEFTCTRL, false);
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	on_key(&a, TAM_VTE_KEY_LEFTCTRL, true);
+	press(&a, TAM_VTE_KEY_C);
+	on_key(&a, TAM_VTE_KEY_LEFTCTRL, false);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "\x03" "e"));
 
 	/* Backspace and Escape only cancel it. */
-	press(&a, TL_KEY_APOSTROPHE);
-	press(&a, TL_KEY_BACKSPACE);
-	press(&a, TL_KEY_E);
-	press(&a, TL_KEY_BACKSPACE);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_BACKSPACE);
+	press(&a, TAM_VTE_KEY_E);
+	press(&a, TAM_VTE_KEY_BACKSPACE);
 	CHECK(queued(&a, "e\x7f"));
-	press(&a, TL_KEY_APOSTROPHE);
-	press(&a, TL_KEY_ESC);
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_ESC);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "e"));
 
 	/* Shift is part of typing a letter. */
-	press(&a, TL_KEY_APOSTROPHE);
-	on_key(&a, TL_KEY_LEFTSHIFT, true);
-	press(&a, TL_KEY_E);
-	on_key(&a, TL_KEY_LEFTSHIFT, false);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	on_key(&a, TAM_VTE_KEY_LEFTSHIFT, true);
+	press(&a, TAM_VTE_KEY_E);
+	on_key(&a, TAM_VTE_KEY_LEFTSHIFT, false);
 	CHECK(queued(&a, "É"));
 
 	/* A key that no rule accepts is typed; a dead key starts over. */
-	press(&a, TL_KEY_APOSTROPHE);
-	press(&a, TL_KEY_X);
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_X);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "xe"));
-	press(&a, TL_KEY_APOSTROPHE);
-	press(&a, TL_KEY_GRAVE);
-	press(&a, TL_KEY_E);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_GRAVE);
+	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "è"));
 
 	free(a.pty.out);
-	tl_term_free(&a.term);
+	tam_vte_term_free(&a.term);
 
 	test_ime_commit_pty();
 	CHECK_DONE("test_session_keys");

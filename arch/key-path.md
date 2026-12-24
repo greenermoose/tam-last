@@ -29,7 +29,7 @@ evdev key code: usage `0x06` becomes `KEY_C` (46), Left Ctrl becomes
 
 These numbers are a stable kernel ABI. tam-last keeps its own copy of
 them (`include/tam-last/evdev.h`) and checks it against the kernel's
-header in `tests/test_keys.c`.
+header in libtam's `tests/test_vte_keys.c`.
 
 On a text VT, the kernel's own keyboard driver
 (`drivers/tty/vt/keyboard.c`) turns these codes into characters with the
@@ -71,14 +71,15 @@ object id, the size and opcode, then the arguments.
 
 ## 4. tam-last
 
-This is the hop tam-last owns completely.
+This is the hop tam-last owns completely. Files named without a folder
+are in libtam's `src/vte/` (`libtam-vte.a`), which tam-balm shares.
 
 1. `src/wl/conn.c` reads the socket, checks the message framing, and
    `src/window.c` decodes `wl_keyboard.key`.
-2. `src/keys/keymap.c` updates the held-key bitmap. Held modifiers come
+2. `keys_map.c` updates the held-key bitmap. Held modifiers come
    from our own bitmap, not from the compositor's masks: Ctrl is held
    because code 29 is down.
-3. `src/keys/encode.c` turns code 46 plus Ctrl into bytes. The US
+3. `keys_encode.c` turns code 46 plus Ctrl into bytes. The US
    layout says code 46 types `c`; Ctrl folds letters into C0 controls,
    so Ctrl+C is the single byte `0x03`. Cursor and function keys become
    CSI or SS3 sequences instead (Up is `ESC [ A`, or `ESC O A` after a
@@ -88,7 +89,7 @@ This is the hop tam-last owns completely.
    compositor's rate and delay.
 
 The legacy encoding loses information. These presses reach the program
-as a different key, and `tests/test_keys.c` lists them:
+as a different key, and libtam's `tests/test_vte_keys.c` lists them:
 
   Ctrl+H                the same byte as Backspace with Ctrl (0x08)
   Ctrl+I                Tab (0x09)
@@ -134,7 +135,7 @@ SIGWINCH to the foreground process group.
 ## 6. The program
 
 The program `read()`s bytes and decodes them. Our own programs use
-libtam's `tam_key`, the exact inverse of hop 4: `tests/test_keys.c`
+libtam's `tam_key`, the exact inverse of hop 4: libtam's `tests/test_vte_keys.c`
 encodes key presses with tam-last and decodes them with `tam_key`, so a
 change on either side that breaks the pair fails the build.
 
@@ -144,14 +145,14 @@ change on either side that breaks the pair fails the build.
 
 1. The program writes bytes to the slave. With `OPOST` and `ONLCR`, the
    tty layer turns each `\n` into `\r\n`.
-2. tam-last reads the master and feeds `src/vt.c`, a state machine that
+2. tam-last reads the master and feeds `vt.c`, a state machine that
    splits the stream into text (UTF-8), controls, and escape sequences.
-3. `src/term.c` applies them to the grid of cells: characters with
+3. `term.c` applies them to the grid of cells: characters with
    colors and attributes, the cursor, scrolling. Queries (cursor
    position, device attributes) are answered by writing back to the pty.
 4. When the compositor's last frame callback has come back,
-   `src/render.c` draws the grid: each cell's background, then its glyph
-   from `src/font/` (rasterized once from the TrueType outline and
+   `render.c` draws the grid: each cell's background, then its glyph
+   from `font.c` (rasterized once from the TrueType outline and
    cached), then the cursor.
 5. The pixels go into a shared-memory buffer; `wl_surface.attach`,
    `damage_buffer` and `commit` hand it to the compositor, which
@@ -171,7 +172,7 @@ cannot infer those choices from the focused window.
 
 The terminal also composes locally when it receives raw keys, so it
 works without a desktop input method. The rules and the matcher are in
-libtam-keymap (`tam_compose(3)`). `src/keys/compose.c` is an adapter
+libtam-keymap (`tam_compose(3)`). `keys_compose.c` is an adapter
 from layout symbols to keysyms. Terminal modes, cancellation, repeat and
 pseudoterminal writes stay here.
 
