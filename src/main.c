@@ -1093,18 +1093,62 @@ static void start_paste(struct tl_session *a, bool primary)
 		(void)tl_pty_queue(&a->pty, "\033[200~", 6);
 }
 
+static void queue_paste_chunk(struct tl_session *a, const char *data,
+	size_t len, bool bracketed)
+{
+	if (!bracketed) {
+		(void)tl_pty_queue(&a->pty, data, len);
+		return;
+	}
+	char buf[4096];
+	size_t off = 0;
+	while (off < len) {
+		size_t chunk = len - off;
+		if (chunk > sizeof(buf))
+			chunk = sizeof(buf);
+		for (size_t i = 0; i < chunk; i++)
+			buf[i] = data[off + i] == '\033' ? ' ' : data[off + i];
+		(void)tl_pty_queue(&a->pty, buf, chunk);
+		off += chunk;
+	}
+}
+
+static void paste_text(struct tl_session *a, const char *text, size_t len)
+{
+	bool bracketed = a->term.bracketed_paste;
+	if (bracketed)
+		(void)tl_pty_queue(&a->pty, "\033[200~", 6);
+	queue_paste_chunk(a, text, len, bracketed);
+	if (bracketed)
+		(void)tl_pty_queue(&a->pty, "\033[201~", 6);
+}
+
+/* True when committed text holds a newline or other control character
+ * (C0 0x00..0x1f, DEL 0x7f, or UTF-8 C1 U+0080..U+009f) and must go
+ * through the paste path rather than raw PTY queueing. */
+static bool text_needs_paste(const char *text, size_t len)
+{
+	for (size_t i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)text[i];
+		if (c < 0x20u || c == 0x7fu)
+			return true;
+		if (c == 0xc2u && i + 1 < len) {
+			unsigned char next = (unsigned char)text[i + 1];
+			if (next >= 0x80u && next <= 0x9fu)
+				return true;
+		}
+	}
+	return false;
+}
+
 static void drain_paste(struct tl_session *a)
 {
 	char buf[4096];
 	for (;;) {
 		ssize_t n = read(a->paste_fd, buf, sizeof(buf));
 		if (n > 0) {
-			if (a->paste_bracketed) {
-				for (ssize_t i = 0; i < n; i++)
-					if (buf[i] == '\033')
-						buf[i] = ' ';
-			}
-			(void)tl_pty_queue(&a->pty, buf, (size_t)n);
+			queue_paste_chunk(a, buf, (size_t)n,
+				a->paste_bracketed);
 			continue;
 		}
 		if (n < 0 && errno == EINTR)
@@ -1860,7 +1904,10 @@ static void on_ime_commit(void *ud, const char *text, size_t len)
 		return;
 	tl_term_reset_view(&a->term);
 	tl_compose_reset(&a->compose);
-	(void)tl_pty_queue(&a->pty, text, len);
+	if (text_needs_paste(text, len))
+		paste_text(a, text, len);
+	else
+		(void)tl_pty_queue(&a->pty, text, len);
 	if (a->keys_mode)
 		trace_ime(a, "commit", text, len, 0, 0);
 }

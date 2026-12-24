@@ -1,6 +1,6 @@
 # P08 — Deliver composed text to the terminal once
 
-**Status** — Planned, 0.3.22 and 0.3.23. Next: KB05.
+**Status** — In progress, 0.3.24 and 0.3.25. Next: KB19.
 
 ## Goal
 
@@ -25,9 +25,9 @@ order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-acti
 covers the other repositories. If other work has taken a version, use the
 next free one and keep the KB number.
 
-### KB05 — Treat inserted multiline text as a paste (0.3.22)
+### KB05 — Treat inserted multiline text as a paste (0.3.24)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.3.24
 - **Who:** agent
 - **Needs:** none
 - **Claim:** src/main.c, src/window.c, tests/
@@ -42,7 +42,7 @@ next free one and keep the KB number.
   on and follows the ordinary paste rules when they are off. Nothing runs by
   itself in tam-clam.
 
-### KB19 — Follow the session keyboard layout (0.3.23)
+### KB19 — Follow the session keyboard layout (0.3.25)
 
 - **Status:** todo
 - **Who:** agent

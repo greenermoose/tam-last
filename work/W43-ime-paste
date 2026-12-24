@@ -1,0 +1,40 @@
+W43 IME MULTILINE PASTE (KB05)
+
+Date: 2026-12-24
+AI harness: agy
+AI model: gemini-neon-medium
+Commits: the 0.3.24 commit with this record
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice of tam-last"
+  Fred approved implementation_plan.md.
+
+DONE
+
+  0.3.24 (KB05, plans/P08-keyboard-input.md):
+  - Extracted queue_paste_chunk() in src/main.c so clipboard paste
+    (drain_paste) and IME/macro paste (paste_text) share identical bracketed
+    paste framing and embedded-ESC sanitization.
+  - Added text_needs_paste() in src/main.c to detect C0 (0x00..0x1f), DEL
+    (0x7f), and UTF-8 C1 (U+0080..U+009f) control characters; on_ime_commit()
+    routes matching strings through paste_text() and leaves single-line UTF-8
+    and multi-code-point emoji on the direct tl_pty_queue() path while still
+    resetting local Compose.
+  - Verified src/window.c sends TL_TEXT_INPUT_PURPOSE_TERMINAL (13u) on
+    text-input-v3 enter.
+  - Added a real PTY byte-recording fixture (test_ime_commit_pty) in
+    tests/test_session_keys.c covering preedit, single-line é and family ZWJ
+    emoji, Compose cancellation, multiline/control-char bracketed paste, ESC
+    sanitization, non-bracketed paste, drain_paste parity, and end-to-end
+    text-input-v3 wire-to-PTY dispatch.
+  - Updated version numbers for KB05 (0.3.24) and KB19 (0.3.25) in P08,
+    ROADMAP.md, and tamlinux/plans/P40-keyboard-actions.md.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  KB05 is done. KB19 (0.3.25) is ready (libtam KB16 is done).

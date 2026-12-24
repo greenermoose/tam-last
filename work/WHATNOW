@@ -3,10 +3,20 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-23, with W42
+Updated: 2026-12-24, with W43
 
 
 STATE
+
+  0.3.24 on dev (W43, KB05): committed text from text-input-v3 that holds a
+  newline or other control character (C0, DEL, or UTF-8 C1) now goes through
+  the shared paste path (`\033[200~`…`\033[201~` with embedded `\033`
+  sanitized to space when DEC mode 2004 bracketed paste is on, or raw paste
+  bytes when off). Single-line text (including accented letters and
+  multi-code-point emoji) still reaches the program once without paste
+  brackets and resets local Compose. Verified `TL_TEXT_INPUT_PURPOSE_TERMINAL`
+  and added a real PTY byte-recording fixture in `tests/test_session_keys.c`.
+  KB19 (0.3.25) is ready (libtam KB16 is done).
 
   0.3.23 on dev (W42): OSC 7777 footer docked flush against the bottom
   edge of the window as a dedicated chrome strip mirroring the top
@@ -19,7 +29,7 @@ STATE
 
   W40 (documents only). Keyboard slices are in
   plans/P08-keyboard-input.md.
-  KB05 is ready.
+  KB05 is done (0.3.24, W43); KB19 (0.3.25) is ready.
 
   0.3.21 on dev (W38): footer row for programs (OSC 7777), used by
   tam-clam 0.4.14 for key hints. Development build installed in
