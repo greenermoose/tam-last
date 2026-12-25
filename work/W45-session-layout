@@ -34,5 +34,5 @@ FAILED
 
 HANDOFF
 
-  The keyboard slices here are done. Not installed and not tried on
-  screen.
+  The keyboard slices here are done. Installed in ~/.local/bin after the
+  commit; not yet tried on screen.

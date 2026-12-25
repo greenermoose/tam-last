@@ -11,7 +11,8 @@ STATE
   0.3.26 on dev (W45, KB19): follows the session's keyboard layout, active
   group and compose: key, read from the compositor's keymap. --layout and
   layout = still win. An unknown keymap types US. All in tam-last.
-  Not installed in ~/.local and not tried on screen.
+  Development build installed in ~/.local/bin (0.3.25 saved beside it
+  as tam-last-0.3.25). Not yet tried on screen.
 
   0.3.25 on dev (W44): the terminal core moved to libtam-vte (libtam
   0.36.0), shared with tam-balm. No change in behaviour. Changes to the
@@ -192,7 +193,8 @@ WAITING FOR FRED
     Check the 0.3.11 changes in daily use (0.3.1 polish plus header
     bar, libtam width table, strict number parsing, grapheme
     clusters, Devanagari fallback, and selection clear/copy fixes).
-  - KT5, the layout-switching trial, needs this build installed and
+  - Try 0.3.26 in a new window. KT5, the layout-switching trial, also
+    needs
     KB20 in tam-twig.
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
     graphics (P3); when to call it 1.0.0 (P5); server-mode OOM scope and libtam VT consumer (P6).
