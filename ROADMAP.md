@@ -102,7 +102,7 @@ Recorded on 2026-12-24 (KB19):
 | **0.3.24** | Treat inserted multiline/control IME text as a paste with bracketed paste when enabled (KB05) | Done (2026-12-24) |
 | **0.3.25** | Move the terminal core to `libtam-vte`, shared with `tam-balm` | Done (2026-12-24) |
 | **0.3.26** | Follow the session's keyboard layout and `compose:` key (KB19) | Done (2026-12-24) |
-| **0.3.27** | Windows come from tam-atom, Wayland messages from libtam (LG06) | Done (2026-12-25), not yet tried on screen |
+| **0.3.27** | Windows come from tam-atom, Wayland messages from libtam (LG06) | Done (2026-12-25) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)

@@ -12,7 +12,8 @@ STATE
   from tam-atom 0.6.20, and Wayland messages from libtam 0.43.1. The copies
   here are gone. tam-last needs tam-atom to build. Installed in
   ~/.local/bin on bosgame, with 0.3.26 saved beside it as
-  tam-last-0.3.26. Fred has not tried it yet.
+  tam-last-0.3.26. Fred tried it on 2026-12-25:
+  "works well".
 
   0.3.26 on dev (W45, KB19): follows the session's keyboard layout, active
   group and compose: key, read from the compositor's keymap. --layout and
