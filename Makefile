@@ -7,9 +7,10 @@
 #   make uninstall  remove what install put there
 #   make clean      remove build/
 #
-# The only dependencies are the C library and libtam, linked statically
-# from LIBTAM_PREFIX (see arch/dependencies.md). No pkg-config, no
-# wayland-scanner: the Wayland code is our own.
+# The only dependencies are the C library, libtam and tam-atom, the last two
+# linked statically from LIBTAM_PREFIX and ATOM_PREFIX (see
+# arch/dependencies.md). No pkg-config, no wayland-scanner: the Wayland code
+# is our own, in libtam (messages) and tam-atom (windows).
 
 LUA ?= lua
 TIMING ?= 1
@@ -25,6 +26,7 @@ DATADIR ?= $(PREFIX)/share
 TERMINFODIR ?= $(DATADIR)/terminfo
 TIC ?= tic
 LIBTAM_PREFIX ?= $(HOME)/.local
+ATOM_PREFIX ?= $(HOME)/.local
 # A tam-pane build for the headless check; skipped when it is missing.
 TAM_PANE ?= ../tam-pane/build/tam-pane
 
@@ -36,22 +38,22 @@ VERSION := $(shell tr -d '[:space:]' < VERSION)
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 	-D_XOPEN_SOURCE=700 -DTL_VERSION='"$(VERSION)"' \
-	-Iinclude -I$(LIBTAM_PREFIX)/include \
+	-Iinclude -I$(ATOM_PREFIX)/include -I$(LIBTAM_PREFIX)/include \
 	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
 LIBTAM := $(LIBTAM_PREFIX)/lib/libtam.a
 LIBTAM_KEYMAP := $(LIBTAM_PREFIX)/lib/libtam-keymap.a
 # The terminal itself (parser, grid, fonts, keys, pty, drawing).
 LIBTAM_VTE := $(LIBTAM_PREFIX)/lib/libtam-vte.a
-LIBTAMS = $(LIBTAM_VTE) $(LIBTAM_KEYMAP) $(LIBTAM)
-LDLIBS = $(LIBTAMS) -lm
+# Windows, input and the clipboard. Its widgets are not linked in.
+LIBATOM := $(ATOM_PREFIX)/lib/libatom.a
+LIBS = $(LIBATOM) $(LIBTAM_VTE) $(LIBTAM_KEYMAP) $(LIBTAM)
+LDLIBS = $(LIBS) -lm
 
 # Everything but main.c, so the unit tests can link it.
-CORE_SRCS = src/wl/conn.c src/wl/proto.c src/window.c src/shm.c \
-	src/config.c src/action.c src/ipc.c
+CORE_SRCS = src/config.c src/action.c src/ipc.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
-TESTS = $(B)/tests/test_wire $(B)/tests/test_config \
-	$(B)/tests/test_modes $(B)/tests/test_ipc \
-	$(B)/tests/test_session_keys
+TESTS = $(B)/tests/test_config $(B)/tests/test_modes \
+	$(B)/tests/test_ipc $(B)/tests/test_session_keys
 
 all:
 	+@$(RUN_SESSION) "tam-last: all" $(MAKE) --no-print-directory _all
@@ -64,7 +66,7 @@ $(B)/terminfo/t/tam-last: terminfo/tam-last.ti
 	@mkdir -p $(B)/terminfo
 	$(TIC) -x -o $(B)/terminfo terminfo/tam-last.ti
 
-$(B)/tam-last: $(B)/main.o $(CORE_OBJS) $(LIBTAMS)
+$(B)/tam-last: $(B)/main.o $(CORE_OBJS) $(LIBS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/main.o $(CORE_OBJS) $(LDLIBS)
 
 $(B)/%.o: src/%.c
@@ -76,7 +78,7 @@ $(B)/main.o: VERSION
 
 $(B)/tests/test_session_keys: src/main.c VERSION
 
-$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAMS) tests/check.h
+$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBS) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Itests $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LDLIBS)
 

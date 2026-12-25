@@ -33,7 +33,7 @@ These architectural ideas come from `ideas/ghostty.md` and `ideas/kwi.md`
   user systemd manager is present is silent and clean; unit and headless
   tests pass under `make test` and `make sanitize`.
 - **1.1.1:** Pure VT + frame-snapshot tests run headless without linking
-  `src/wl/` or `src/window.c`; no regression in `make test`,
+  tam-atom; no regression in `make test`,
   `make sanitize`, or frame-time measurements.
 
 ## Dependencies

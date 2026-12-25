@@ -32,8 +32,8 @@ WHAT IT DOES
   0.0.2 opens a window, runs your shell, draws text with a TrueType font,
   and takes keyboard input:
 
-  - Its own Wayland client code: the socket, message framing and
-    file-descriptor passing are written here. There is no libwayland.
+  - Our own Wayland client code: messages are in libtam, windows and the
+    clipboard in tam-atom. There is no libwayland.
   - Its own TrueType rasterizer: it reads the font file's glyf outlines
     and draws them antialiased, with the x-height snapped to the pixel
     grid. There is no FreeType and no fontconfig. JetBrains Mono at 9
@@ -61,7 +61,7 @@ WHAT IT DOES
 HOW IT IS BUILT
 
   - Every dependency has to earn its place. The goal is the C library
-    (libc and libm) and libtam, and nothing else, and 0.0.2 is there:
+    (libc and libm), libtam and tam-atom's window code, and nothing else:
     `readelf -d build/tam-last` lists only libc.so.6 and libm.so.6.
   - Small modules with one job each, and explicit state; the only global
     is the pipe the SIGCHLD handler writes to.
@@ -80,8 +80,9 @@ HOW IT IS BUILT
 
 BUILDING
 
-  Needs: a C17 compiler, make, and libtam 0.31.1 installed under LIBTAM_PREFIX
-  (default $HOME/.local). Nothing else.
+  Needs: a C17 compiler, make, libtam 0.43.1 installed under LIBTAM_PREFIX
+  and tam-atom 0.6.20 under ATOM_PREFIX (both default to $HOME/.local).
+  Nothing else.
 
     make              build build/tam-last
     make test         unit tests, then the headless check
@@ -112,12 +113,11 @@ USING IT
 WHERE THINGS ARE
 
   src/, include/   the terminal (one module per file)
-    wl/            Wayland wire protocol and requests
-                   The terminal itself (parser, grid, fonts, key
+                   Windows, input and the clipboard are tam-atom's
+                   (src/wl in tam-atom). The terminal itself (parser, grid, fonts, key
                    encoding, pty, drawing) is libtam's libtam-vte
                    (src/vte in libtam), shared with tam-balm.
   tests/           unit tests and the headless check
-  protocols/       the Wayland protocol files our requests follow
   ideas/           ideas we collect from other terminals
   arch/            architecture: principles, the key path, data
                    structures, dependencies, evaluations

@@ -3,6 +3,8 @@
  * One process hosts 1 window (standalone) or 0..N windows (--server) over a
  * single Wayland display and shared font cache. The loop waits in poll() with
  * no timeout when idle, so idle terminals and an idle server use no CPU. */
+#include <atom/proto.h>
+#include <atom/wl.h>
 #include <tam.h>
 #include <tam_sock.h>
 #include <tam_uni.h>
@@ -32,14 +34,12 @@
 #include "tam-last/ipc.h"
 #include <tam_vte_keys.h>
 #include <tam_vte_osc.h>
-#include "tam-last/proto.h"
 #include <tam_vte_pty.h>
 #include <tam_vte_render.h>
 #include <tam_vte_search.h>
 #include <tam_vte_select.h>
 #include <tam_vte_term.h>
 #include <tam_vte_url.h>
-#include "tam-last/window.h"
 
 #ifndef TL_VERSION
 #define TL_VERSION "unknown"
@@ -61,7 +61,7 @@ struct tl_server;
 
 struct tl_session {
 	struct tl_server *srv;
-	struct tl_window win;
+	struct atom_wl_window win;
 	struct tam_vte_term term;
 	struct tam_vte_font *font; /* borrowed from srv->fonts */
 	struct tam_vte_pty pty;
@@ -158,7 +158,7 @@ struct tl_pending_client {
 };
 
 struct tl_server {
-	struct tl_display dpy;
+	struct atom_wl_display dpy;
 	struct tam_vte_font_cache fonts;
 	struct tl_actions actions;
 	int listen_fd;
@@ -340,7 +340,7 @@ static void mark_rows_dirty(struct tl_session *a, int y0, int y1)
 
 static void update_ime_cursor_rect(struct tl_session *a)
 {
-	if (!tl_window_has_text_input(&a->win))
+	if (!atom_wl_window_has_text_input(&a->win))
 		return;
 	int dx = a->pad + a->term.cx * a->font->cell_w;
 	int dy = a->header_h + a->pad + a->term.cy * a->font->cell_h;
@@ -350,7 +350,7 @@ static void update_ime_cursor_rect(struct tl_session *a)
 	int32_t ly = (int32_t)(((long)dy * 120) / a->scale120);
 	int32_t lw = (int32_t)(((long)dw * 120 + a->scale120 - 1) / a->scale120);
 	int32_t lh = (int32_t)(((long)dh * 120 + a->scale120 - 1) / a->scale120);
-	tl_window_set_cursor_rect(&a->win, lx, ly, lw, lh);
+	atom_wl_window_set_cursor_rect(&a->win, lx, ly, lw, lh);
 }
 
 static void layout(struct tl_session *a);
@@ -363,7 +363,7 @@ static void draw(struct tl_session *a, bool force)
 		a->need_draw = true;
 		return;
 	}
-	if (tl_window_frame_pending(&a->win) && !force) {
+	if (atom_wl_window_frame_pending(&a->win) && !force) {
 		a->need_draw = true;
 		return;
 	}
@@ -374,7 +374,8 @@ static void draw(struct tl_session *a, bool force)
 			layout(a);
 	}
 	sync_dirty(a);
-	struct tl_buffer *b = tl_window_buffer(&a->win, a->width, a->height);
+	struct atom_buffer *b = atom_wl_window_buffer(&a->win, a->width,
+		a->height);
 	if (b == NULL) {
 		a->need_draw = true; /* both busy; try again on release */
 		return;
@@ -492,7 +493,7 @@ static void draw(struct tl_session *a, bool force)
 		footer_drawn = true;
 	}
 
-	struct tl_rect rects[64];
+	struct atom_wl_rect rects[64];
 	size_t nrects = 0;
 	if (!full) {
 		int cw = a->font->cell_w, ch = a->font->cell_h;
@@ -511,7 +512,7 @@ static void draw(struct tl_session *a, bool force)
 				overflow = true;
 				break;
 			}
-			rects[nrects++] = (struct tl_rect){
+			rects[nrects++] = (struct atom_wl_rect){
 				a->pad, hh + a->pad + y0 * ch,
 				a->term.cols * cw, (y - y0) * ch
 			};
@@ -521,7 +522,7 @@ static void draw(struct tl_session *a, bool force)
 				nrects = 0;
 				overflow = true;
 			} else {
-				rects[nrects++] = (struct tl_rect){
+				rects[nrects++] = (struct atom_wl_rect){
 					0, hh + a->pad + a->term.rows * ch,
 					a->width, a->keys_bar_rows * ch
 				};
@@ -532,7 +533,7 @@ static void draw(struct tl_session *a, bool force)
 				nrects = 0;
 				overflow = true;
 			} else {
-				rects[nrects++] = (struct tl_rect){
+				rects[nrects++] = (struct atom_wl_rect){
 					0, b->height - fh, a->width, fh
 				};
 			}
@@ -542,7 +543,7 @@ static void draw(struct tl_session *a, bool force)
 				nrects = 0;
 				overflow = true;
 			} else {
-				rects[nrects++] = (struct tl_rect){
+				rects[nrects++] = (struct atom_wl_rect){
 					0, hh, a->width, prog_h
 				};
 			}
@@ -551,13 +552,13 @@ static void draw(struct tl_session *a, bool force)
 			if (nrects == sizeof(rects) / sizeof(rects[0])) {
 				nrects = 0;
 			} else {
-				rects[nrects++] = (struct tl_rect){
+				rects[nrects++] = (struct atom_wl_rect){
 					0, 0, a->width, hh
 				};
 			}
 		}
 	}
-	tl_window_present_damage(&a->win, b, a->lw, a->lh, rects, nrects);
+	atom_wl_window_present_damage(&a->win, b, a->lw, a->lh, rects, nrects);
 	a->buf_full[idx] = false;
 	if (a->buf_dirty[idx] != NULL)
 		memset(a->buf_dirty[idx], 0,
@@ -587,7 +588,7 @@ static void trace_append_line(struct tl_session *a, const char *line)
 }
 
 /* The session's active layout group. */
-static uint32_t session_group(const struct tl_display *d)
+static uint32_t session_group(const struct atom_wl_display *d)
 {
 	return d->group < d->keymap.group_count ? d->group : 0;
 }
@@ -595,7 +596,7 @@ static uint32_t session_group(const struct tl_display *d)
 /* The Compose key: Menu, or a key the session's compose: option chose. */
 static bool composes(const struct tl_session *a, uint32_t code)
 {
-	const struct tl_display *d = a->win.dpy;
+	const struct atom_wl_display *d = a->win.dpy;
 	if (code == TAM_VTE_KEY_COMPOSE)
 		return true;
 	return d != NULL && d->keymap.group_count != 0 &&
@@ -623,7 +624,7 @@ static void follow_session_layout(struct tl_session *a)
 {
 	if (!a->follow_layout)
 		return;
-	const struct tl_display *d = a->win.dpy;
+	const struct atom_wl_display *d = a->win.dpy;
 	const struct tam_vte_layout *l = NULL;
 	if (d != NULL && d->keymap.group_count != 0)
 		l = tam_vte_layout_find(tam_keymap_group_name(&d->keymap,
@@ -837,20 +838,20 @@ static void on_frame(void *ud)
 static void update_cursor_shape(struct tl_session *a)
 {
 	if (a->ptr_in_header) {
-		tl_window_set_cursor(&a->win, a->ptr_on_close ?
-			TL_CURSOR_SHAPE_POINTER : TL_CURSOR_SHAPE_DEFAULT);
+		atom_wl_window_set_cursor(&a->win, a->ptr_on_close ?
+			ATOM_CURSOR_SHAPE_POINTER : ATOM_CURSOR_SHAPE_DEFAULT);
 		return;
 	}
 	if (a->ptr_in_footer) {
-		tl_window_set_cursor(&a->win, TL_CURSOR_SHAPE_DEFAULT);
+		atom_wl_window_set_cursor(&a->win, ATOM_CURSOR_SHAPE_DEFAULT);
 		return;
 	}
 	bool mouse_app = a->term.mouse_mode != TAM_VTE_MOUSE_NONE &&
 		!(session_mods(a) & TAM_VTE_MOD_SHIFT);
-	uint32_t shape = mouse_app ? TL_CURSOR_SHAPE_DEFAULT :
-		a->term.hover_link_id != 0 ? TL_CURSOR_SHAPE_POINTER :
-		TL_CURSOR_SHAPE_TEXT;
-	tl_window_set_cursor(&a->win, shape);
+	uint32_t shape = mouse_app ? ATOM_CURSOR_SHAPE_DEFAULT :
+		a->term.hover_link_id != 0 ? ATOM_CURSOR_SHAPE_POINTER :
+		ATOM_CURSOR_SHAPE_TEXT;
+	atom_wl_window_set_cursor(&a->win, shape);
 }
 
 static void send_osc52_reply(struct tl_session *a, const char *target, bool st,
@@ -1004,7 +1005,7 @@ static void update_window_title(struct tl_session *a)
 	}
 	if (strcmp(want, a->applied_title) != 0) {
 		snprintf(a->applied_title, sizeof(a->applied_title), "%s", want);
-		tl_window_set_title(&a->win, want);
+		atom_wl_window_set_title(&a->win, want);
 		mark_header_dirty(a);
 		a->need_draw = true;
 	}
@@ -1089,10 +1090,10 @@ static void handle_term_osc(struct tl_session *a)
 		const char *data = a->term.osc52_write_data != NULL ?
 			a->term.osc52_write_data : "";
 		if (a->term.osc52_write_clip)
-			tl_window_set_clipboard(&a->win, data,
+			atom_wl_window_set_clipboard(&a->win, data,
 				a->term.osc52_write_len);
 		if (a->term.osc52_write_prim)
-			tl_window_set_primary(&a->win, data,
+			atom_wl_window_set_primary(&a->win, data,
 				a->term.osc52_write_len);
 		tam_vte_term_osc52_clear_write(&a->term);
 	}
@@ -1102,7 +1103,7 @@ static void handle_term_osc(struct tl_session *a)
 			close(a->osc52_fd);
 			a->osc52_fd = -1;
 		}
-		int fd = tl_window_paste(&a->win, a->term.osc52_read_prim);
+		int fd = atom_wl_window_paste(&a->win, a->term.osc52_read_prim);
 		if (fd >= 0) {
 			a->osc52_fd = fd;
 			a->osc52_len = 0;
@@ -1110,7 +1111,7 @@ static void handle_term_osc(struct tl_session *a)
 			snprintf(a->osc52_target, sizeof(a->osc52_target),
 				"%s", a->term.osc52_read_target);
 		} else {
-			const struct tl_display *dpy = &a->srv->dpy;
+			const struct atom_wl_display *dpy = &a->srv->dpy;
 			const char *local = a->term.osc52_read_prim ?
 				dpy->prim_text : dpy->clip_text;
 			size_t local_len = a->term.osc52_read_prim ?
@@ -1140,9 +1141,9 @@ static void start_paste(struct tl_session *a, bool primary)
 		close(a->paste_fd);
 		a->paste_fd = -1;
 	}
-	int fd = tl_window_paste(&a->win, primary);
+	int fd = atom_wl_window_paste(&a->win, primary);
 	if (fd < 0 && primary)
-		fd = tl_window_paste(&a->win, false);
+		fd = atom_wl_window_paste(&a->win, false);
 	if (fd < 0)
 		return;
 	a->paste_fd = fd;
@@ -1425,9 +1426,9 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 					tam_vte_url_end(&a->urls);
 					if (mods & TAM_VTE_MOD_SHIFT) {
 						size_t n = strlen(copy);
-						tl_window_set_clipboard(&a->win,
+						atom_wl_window_set_clipboard(&a->win,
 							copy, n);
-						tl_window_set_primary(&a->win,
+						atom_wl_window_set_primary(&a->win,
 							copy, n);
 					} else {
 						(void)tl_action_open_url(copy);
@@ -1473,7 +1474,7 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 				char *text = tam_vte_sel_extract(&a->term, &a->sel,
 					&slen);
 				if (text != NULL && slen > 0)
-					tl_window_set_primary(&a->win, text,
+					atom_wl_window_set_primary(&a->win, text,
 						slen);
 				free(text);
 			}
@@ -1593,7 +1594,7 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		size_t len = 0;
 		char *text = tam_vte_sel_extract(&a->term, &a->sel, &len);
 		if (text != NULL && len > 0)
-			tl_window_set_clipboard(&a->win, text, len);
+			atom_wl_window_set_clipboard(&a->win, text, len);
 		free(text);
 		return;
 	}
@@ -1850,7 +1851,7 @@ static void on_pointer_button(void *ud, uint32_t button, bool pressed,
 			size_t len = 0;
 			char *text = tam_vte_sel_extract(&a->term, &a->sel, &len);
 			if (text != NULL && len > 0)
-				tl_window_set_primary(&a->win, text, len);
+				atom_wl_window_set_primary(&a->win, text, len);
 			free(text);
 		}
 	} else if (button == TL_BTN_MIDDLE && pressed) {
@@ -1885,7 +1886,8 @@ static void on_pointer_axis(void *ud, uint32_t axis, double value,
 static void on_focus_in(void *ud, const uint32_t *codes, size_t n)
 {
 	struct tl_session *a = ud;
-	tl_display_repeat_info(&a->srv->dpy, &a->repeat_rate, &a->repeat_delay);
+	atom_wl_display_repeat_info(&a->srv->dpy, &a->repeat_rate,
+		&a->repeat_delay);
 	follow_session_layout(a);
 	tam_vte_kbd_enter(&a->kbd, codes, n);
 	a->focused = true;
@@ -1978,12 +1980,25 @@ static void on_ime_commit(void *ud, const char *text, size_t len)
 		trace_ime(a, "commit", text, len, 0, 0);
 }
 
-static const struct tl_window_events events = {
+/* The terminal cannot draw meanwhile, so new text stays off screen. */
+static void on_waited(void *ud, double ms, bool for_buffer)
+{
+	(void)ud;
+	if (for_buffer)
+		fprintf(stderr, "tam-last: had no free buffer for %.0f ms "
+			"(the compositor held both)\n", ms);
+	else
+		fprintf(stderr, "tam-last: waited %.0f ms for frame done from "
+			"the compositor\n", ms);
+}
+
+static const struct atom_wl_window_events events = {
 	on_configure, on_close, on_frame, on_key, on_focus_in, on_focus_out,
 	on_modifiers, on_repeat_info, on_scale,
 	on_pointer_enter, on_pointer_leave, on_pointer_motion,
 	on_pointer_button, on_pointer_axis,
 	on_ime_preedit, on_ime_commit,
+	.waited = on_waited,
 };
 
 static void update_sync_timer(struct tl_session *a)
@@ -2099,7 +2114,8 @@ static int session_create(struct tl_server *srv,
 	tam_vte_kbd_init(&a->kbd);
 	tam_vte_kbd_set_layout(&a->kbd, a->key_layout);
 	tam_vte_compose_init(&a->compose);
-	tl_display_repeat_info(&srv->dpy, &a->repeat_rate, &a->repeat_delay);
+	atom_wl_display_repeat_info(&srv->dpy, &a->repeat_rate,
+		&a->repeat_delay);
 
 	const char *want_font =
 		(req->font_path != NULL && req->font_path[0] != '\0') ?
@@ -2158,7 +2174,7 @@ static int session_create(struct tl_server *srv,
 		free(a);
 		return -1;
 	}
-	if (tl_window_open_on(&a->win, &srv->dpy, "tam-last", "tam-last",
+	if (atom_wl_window_open_on(&a->win, &srv->dpy, "tam-last", "tam-last",
 		    &events, a) != 0) {
 		snprintf(err, errlen, "%s", srv->dpy.err);
 		kill(-a->pty.pid, SIGHUP);
@@ -2168,6 +2184,7 @@ static int session_create(struct tl_server *srv,
 		free(a);
 		return -1;
 	}
+	atom_wl_window_set_cursor(&a->win, ATOM_CURSOR_SHAPE_TEXT);
 	a->pty_open = true;
 	a->title_check_needed = true;
 	srv->sessions[srv->nsessions++] = a;
@@ -2205,7 +2222,7 @@ static void session_destroy(struct tl_server *srv, size_t idx)
 	free(a->preedit_text);
 	free(a->buf_dirty[0]);
 	free(a->buf_dirty[1]);
-	tl_window_close(&a->win);
+	atom_wl_window_close(&a->win);
 	tam_vte_pty_close(&a->pty);
 	tam_vte_term_free(&a->term);
 	tam_vte_font_cache_release(&srv->fonts, a->font);
@@ -2383,7 +2400,7 @@ static int run_server_loop(struct tl_server *srv)
 			pty_more[i] = pm > 0;
 		}
 
-		int wl_more = tl_display_flush(&srv->dpy);
+		int wl_more = atom_wl_display_flush(&srv->dpy);
 		if (wl_more < 0) {
 			fprintf(stderr, "tam-last: %s\n", srv->dpy.err);
 			break;
@@ -2391,7 +2408,7 @@ static int run_server_loop(struct tl_server *srv)
 
 		nfds_t nfds = 0;
 		fds[nfds++] = (struct pollfd){
-			tl_display_fd(&srv->dpy),
+			atom_wl_display_fd(&srv->dpy),
 			(short)(POLLIN | (wl_more ? POLLOUT : 0)), 0
 		};
 		fds[nfds++] = (struct pollfd){ sig_pipe[0], POLLIN, 0 };
@@ -2486,7 +2503,7 @@ static int run_server_loop(struct tl_server *srv)
 		}
 
 		if (fds[0].revents & POLLIN) {
-			if (tl_display_dispatch(&srv->dpy) != 0) {
+			if (atom_wl_display_dispatch(&srv->dpy) != 0) {
 				fprintf(stderr, "tam-last: %s\n", srv->dpy.err);
 				break;
 			}
@@ -2598,7 +2615,7 @@ static int run_server_loop(struct tl_server *srv)
 					draw(a, true);
 			}
 			session_destroy(srv, i);
-			(void)tl_display_flush(&srv->dpy);
+			(void)atom_wl_display_flush(&srv->dpy);
 		}
 	}
 
@@ -2613,7 +2630,7 @@ static int run_server_loop(struct tl_server *srv)
 		if (srv->socket_path[0] != '\0')
 			unlink(srv->socket_path);
 	}
-	tl_display_close(&srv->dpy);
+	atom_wl_display_close(&srv->dpy);
 	tam_vte_font_cache_free(&srv->fonts);
 	return is_server ? 0 : srv->last_exit_status;
 }
@@ -2791,7 +2808,7 @@ int main(int argc, char **argv)
 	tam_vte_font_cache_init(&srv.fonts);
 	tl_actions_init(&srv.actions);
 
-	if (tl_display_open(&srv.dpy) != 0) {
+	if (atom_wl_display_open(&srv.dpy) != 0) {
 		fprintf(stderr, "tam-last: %s\n", srv.dpy.err);
 		return 1;
 	}
@@ -2804,14 +2821,14 @@ int main(int argc, char **argv)
 		} else if (tl_ipc_default_socket(srv.socket_path,
 			   sizeof(srv.socket_path), err, sizeof(err)) != 0) {
 			fprintf(stderr, "tam-last: %s\n", err);
-			tl_display_close(&srv.dpy);
+			atom_wl_display_close(&srv.dpy);
 			return 1;
 		}
 		srv.listen_fd = tl_ipc_listen(srv.socket_path, err,
 			sizeof(err));
 		if (srv.listen_fd < 0) {
 			fprintf(stderr, "tam-last: %s\n", err);
-			tl_display_close(&srv.dpy);
+			atom_wl_display_close(&srv.dpy);
 			return 1;
 		}
 		struct sigaction st;
@@ -2822,7 +2839,7 @@ int main(int argc, char **argv)
 	} else {
 		if (session_create(&srv, &req, -1, err, sizeof(err)) != 0) {
 			fprintf(stderr, "tam-last: %s\n", err);
-			tl_display_close(&srv.dpy);
+			atom_wl_display_close(&srv.dpy);
 			tam_vte_font_cache_free(&srv.fonts);
 			return 1;
 		}

@@ -3,10 +3,14 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W45
+Updated: 2026-12-25, with W46
 
 
 STATE
+
+  0.3.27 on dev (W46, LG06): windows, input, clipboard and buffers come
+  from tam-atom 0.6.20, and Wayland messages from libtam 0.43.1. The copies
+  here are gone. Fred has not tried it. tam-last needs tam-atom to build.
 
   0.3.26 on dev (W45, KB19): follows the session's keyboard layout, active
   group and compose: key, read from the compositor's keymap. --layout and

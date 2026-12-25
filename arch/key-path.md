@@ -50,7 +50,7 @@ Ctrl+C is not bound, so it goes to the window with keyboard focus as
 Wayland events on `wl_keyboard`:
 
 - `keymap` (once, and when the layout changes): an XKB keymap as text, in
-  a file descriptor. tam-last reads it (`src/window.c`).
+  a file descriptor. tam-atom reads it (`src/wl/window.c`).
   libtam-keymap accepts only the text tam-pane writes; any other keymap
   types US and is logged once.
 - `enter`: focus arrives, with the keys already held.
@@ -76,8 +76,9 @@ object id, the size and opcode, then the arguments.
 This is the hop tam-last owns completely. Files named without a folder
 are in libtam's `src/vte/` (`libtam-vte.a`), which tam-balm shares.
 
-1. `src/wl/conn.c` reads the socket, checks the message framing, and
-   `src/window.c` decodes `wl_keyboard.key`.
+1. libtam's `src/tam_wire_conn.c` reads the socket and checks each
+   message. tam-atom's `src/wl/window.c` handles `wl_keyboard.key` and
+   calls `on_key` in `src/main.c`.
 2. `keys_map.c` updates the held-key bitmap. Held modifiers come
    from our own bitmap, not from the compositor's masks: Ctrl is held
    because code 29 is down.

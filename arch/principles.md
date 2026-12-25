@@ -19,7 +19,7 @@ their structure. These rules decide how code is written here.
 Three things reach tam-last from outside, and none is trusted:
 
 - **The compositor's messages.** Every size, string and array is checked
-  against the message (`src/wl/conn.c`); a malformed message ends the
+  against the message and the protocol tables (libtam-wire); a malformed message ends the
   connection with a clear error, never a read past the buffer. File
   descriptors are taken in order and closed when not wanted.
 - **Font files.** Every table offset is checked against the file. Outline
@@ -44,15 +44,15 @@ Three things reach tam-last from outside, and none is trusted:
 
 - One job per file. No source file over about 800 lines.
 - State is passed explicitly. The only global is the SIGCHLD pipe.
-- Pure logic (wire format, parser and screen, fonts, keys) runs without
+- Pure logic (parser and screen, fonts, keys) runs without
   a display and is unit tested.
 - Names start with `tl_`. Headers live in `include/tam-last/`.
 
 ## Every dependency earns its place
 
-- The goal is the C library and libtam, nothing else, and 0.0.1 meets
-  it: `readelf -d build/tam-last` lists only `libc.so.6` and
-  `libm.so.6`. libtam is linked statically.
+- The goal is the C library and our own libraries, nothing else: `readelf -d build/tam-last` lists only `libc.so.6` and
+  `libm.so.6`. libtam and tam-atom are linked statically. From tam-atom
+  we take windows only, never widgets.
 - `arch/dependencies.md` lists each library, why, and its planned exit.
 - Plain Make only. No generated code so far; our own protocol scanner
   only when hand-written requests stop being the smaller job.

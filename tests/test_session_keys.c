@@ -7,12 +7,63 @@
 
 #include "check.h"
 #include <sys/socket.h>
+#include <tam_wire.h>
+#include <tam_wire_protocol.h>
+#include <tam_wire_text_input_protocol.h>
 #include <termios.h>
 
 static void press(struct tl_session *a, uint32_t code)
 {
 	on_key(a, code, true);
 	on_key(a, code, false);
+}
+
+/* A stand-in compositor at the other end of the session's connection. */
+struct seat {
+	struct tam_wire *srv;
+	struct atom_wl_display dpy;
+};
+
+/* An object both ends know, as if it had been bound. */
+static uint32_t shared_object(struct seat *s,
+	const struct tam_wire_interface *iface, void *data)
+{
+	uint32_t id = tam_wire_object_new(s->dpy.wire, iface, iface->version,
+		data, NULL);
+	CHECK(tam_wire_object_add(s->srv, id, iface, iface->version, NULL,
+		NULL) == 0);
+	return id;
+}
+
+static void seat_open(struct seat *s, struct tl_session *a)
+{
+	int sv[2];
+	CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+	fcntl(sv[0], F_SETFL, O_NONBLOCK);
+	fcntl(sv[1], F_SETFL, O_NONBLOCK);
+	memset(s, 0, sizeof(*s));
+	s->srv = tam_wire_create(sv[1], TAM_WIRE_SERVER, NULL);
+	s->dpy.wire = tam_wire_create(sv[0], TAM_WIRE_CLIENT, NULL);
+	CHECK(s->srv != NULL && s->dpy.wire != NULL);
+	s->dpy.keyboard = shared_object(s, &tam_wire_keyboard_interface, &s->dpy);
+	a->win.dpy = &s->dpy;
+	a->win.ev = &events;
+	a->win.ud = a;
+	s->dpy.kbd_focus = &a->win;
+}
+
+static void seat_close(struct seat *s)
+{
+	atom_wl_display_close(&s->dpy);
+	tam_wire_destroy(s->srv);
+}
+
+static void send_event(struct seat *s, uint32_t object, uint16_t opcode,
+	const union tam_wire_arg *args, size_t n)
+{
+	CHECK(tam_wire_send(s->srv, object, opcode, args, n, NULL) == 0);
+	CHECK(tam_wire_flush(s->srv, NULL) == 0);
+	CHECK(atom_wl_display_dispatch(&s->dpy) == 0);
 }
 
 static bool queued(struct tl_session *a, const char *want)
@@ -195,45 +246,33 @@ static void test_ime_commit_pty(void)
 
 	/* Wire text-input-v3 enter -> set_content_type(NONE, TERMINAL) ->
 	 * commit_string + done -> PTY bracketed paste. */
-	int sv[2];
-	CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
-	fcntl(sv[0], F_SETFL, O_NONBLOCK);
-	fcntl(sv[1], F_SETFL, O_NONBLOCK);
-	struct tl_wire srv;
-	tl_wire_init(&srv, sv[1]);
-	struct tl_display dpy;
-	memset(&dpy, 0, sizeof(dpy));
-	tl_wire_init(&dpy.wire, sv[0]);
-	dpy.text_input = tl_wire_new_id(&dpy.wire, TL_IF_TEXT_INPUT, &dpy);
-	a.win.dpy = &dpy;
-	a.win.ev = &events;
-	a.win.ud = &a;
-	a.win.surface = tl_wire_new_id(&dpy.wire, TL_IF_SURFACE, &a.win);
+	struct seat s;
+	seat_open(&s, &a);
+	s.dpy.text_input = shared_object(&s, &tam_wire_zwp_text_input_v3_interface,
+		&s.dpy);
+	a.win.surface = shared_object(&s, &tam_wire_surface_interface, &a.win);
 
-	struct tl_msg m;
-	tl_msg_init(&m);
-	tl_msg_u32(&m, a.win.surface);
-	CHECK(tl_wire_send(&srv, dpy.text_input, TL_TEXT_INPUT_ENTER, &m) == 0);
-	CHECK(tl_wire_flush(&srv) == 0);
-	CHECK(tl_display_dispatch(&dpy) == 0);
-	CHECK(tl_display_flush(&dpy) == 0);
-	CHECK(tl_wire_read(&srv) > 0);
-	struct tl_event ev;
-	CHECK(tl_wire_next(&srv, &ev) == 1 && ev.opcode == 1); /* enable */
-	CHECK(tl_wire_next(&srv, &ev) == 1 && ev.opcode == 5); /* set_content_type */
-	CHECK(tl_ev_u32(&ev) == TL_TEXT_INPUT_HINT_NONE);
-	CHECK(tl_ev_u32(&ev) == TL_TEXT_INPUT_PURPOSE_TERMINAL);
-	CHECK(tl_wire_next(&srv, &ev) == 1 && ev.opcode == 7); /* commit */
+	send_event(&s, s.dpy.text_input, ATOM_TEXT_INPUT_ENTER,
+		(union tam_wire_arg[]){ { .o = a.win.surface } }, 1);
+	CHECK(atom_wl_display_flush(&s.dpy) == 0);
+	CHECK(tam_wire_read(s.srv, NULL) > 0);
+	static const char *const requests[] = {
+		"enable", "set_content_type", "commit",
+	};
+	for (int i = 0; i < 3; i++) {
+		struct tam_wire_closure c;
+		CHECK(tam_wire_next(s.srv, &c, NULL) == 1);
+		CHECK(strcmp(c.message->name, requests[i]) == 0);
+		if (i == 1)
+			CHECK(c.args[0].u == ATOM_TEXT_INPUT_HINT_NONE &&
+				c.args[1].u == ATOM_TEXT_INPUT_PURPOSE_TERMINAL);
+		tam_wire_closure_release(&c);
+	}
 
-	tl_msg_init(&m);
-	tl_msg_str(&m, "line1\nline2");
-	CHECK(tl_wire_send(&srv, dpy.text_input, TL_TEXT_INPUT_COMMIT_STRING,
-		&m) == 0);
-	tl_msg_init(&m);
-	tl_msg_u32(&m, 1);
-	CHECK(tl_wire_send(&srv, dpy.text_input, TL_TEXT_INPUT_DONE, &m) == 0);
-	CHECK(tl_wire_flush(&srv) == 0);
-	CHECK(tl_display_dispatch(&dpy) == 0);
+	send_event(&s, s.dpy.text_input, ATOM_TEXT_INPUT_COMMIT_STRING,
+		(union tam_wire_arg[]){ { .s = "line1\nline2" } }, 1);
+	send_event(&s, s.dpy.text_input, ATOM_TEXT_INPUT_DONE,
+		(union tam_wire_arg[]){ { .u = 1 } }, 1);
 	CHECK(pty_received(&a, slave_fd, "\x1b[200~line1\nline2\x1b[201~"));
 
 	/* With bracketed paste disabled, multiline text follows ordinary paste
@@ -243,40 +282,11 @@ static void test_ime_commit_pty(void)
 	on_ime_commit(&a, multi, strlen(multi));
 	CHECK(pty_received(&a, slave_fd, multi));
 
-	close(sv[0]);
-	close(sv[1]);
+	seat_close(&s);
 	close(slave_fd);
 	tam_vte_pty_close(&a.pty);
 	free(a.preedit_text);
 	tam_vte_term_free(&a.term);
-}
-
-/* A stand-in compositor end for wl_keyboard: keymap and modifiers. */
-struct seat {
-	struct tl_wire srv;
-	struct tl_display dpy;
-	int sv[2];
-};
-
-static void seat_open(struct seat *s, struct tl_session *a)
-{
-	CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, s->sv) == 0);
-	fcntl(s->sv[0], F_SETFL, O_NONBLOCK);
-	fcntl(s->sv[1], F_SETFL, O_NONBLOCK);
-	tl_wire_init(&s->srv, s->sv[1]);
-	tl_wire_init(&s->dpy.wire, s->sv[0]);
-	s->dpy.keyboard = tl_wire_new_id(&s->dpy.wire, TL_IF_KEYBOARD, &s->dpy);
-	a->win.dpy = &s->dpy;
-	a->win.ev = &events;
-	a->win.ud = a;
-	s->dpy.kbd_focus = &a->win;
-}
-
-static void seat_deliver(struct seat *s, uint16_t opcode, struct tl_msg *m)
-{
-	CHECK(tl_wire_send(&s->srv, s->dpy.keyboard, opcode, m) == 0);
-	CHECK(tl_wire_flush(&s->srv) == 0);
-	CHECK(tl_display_dispatch(&s->dpy) == 0);
 }
 
 static void send_keymap_text(struct seat *s, uint32_t format,
@@ -287,12 +297,9 @@ static void send_keymap_text(struct seat *s, uint32_t format,
 	if (f == NULL)
 		return;
 	CHECK(fwrite(text, 1, len, f) == len && fflush(f) == 0);
-	struct tl_msg m;
-	tl_msg_init(&m);
-	tl_msg_u32(&m, format);
-	tl_msg_fd(&m, fileno(f));
-	tl_msg_u32(&m, claimed);
-	seat_deliver(s, TL_KEYBOARD_KEYMAP, &m);
+	send_event(s, s->dpy.keyboard, ATOM_KEYBOARD_KEYMAP,
+		(union tam_wire_arg[]){ { .u = format }, { .h = fileno(f) },
+			{ .u = claimed } }, 3);
 	fclose(f);
 }
 
@@ -320,14 +327,9 @@ static void send_keymap(struct seat *s, const char *layouts,
 
 static void send_modifiers(struct seat *s, uint32_t depressed, uint32_t group)
 {
-	struct tl_msg m;
-	tl_msg_init(&m);
-	tl_msg_u32(&m, 1);
-	tl_msg_u32(&m, depressed);
-	tl_msg_u32(&m, 0);
-	tl_msg_u32(&m, 0);
-	tl_msg_u32(&m, group);
-	seat_deliver(s, TL_KEYBOARD_MODIFIERS, &m);
+	send_event(s, s->dpy.keyboard, ATOM_KEYBOARD_MODIFIERS,
+		(union tam_wire_arg[]){ { .u = 1 }, { .u = depressed },
+			{ .u = 0 }, { .u = 0 }, { .u = group } }, 5);
 }
 
 /* One key with the compositor's modifier mask. */
@@ -518,8 +520,7 @@ static void test_session_layout(void)
 	press(&a, TAM_VTE_KEY_E);
 	CHECK(queued(&a, "é"));
 
-	close(s.sv[0]);
-	close(s.sv[1]);
+	seat_close(&s);
 	free(a.pty.out);
 	tam_vte_term_free(&a.term);
 }
@@ -584,8 +585,7 @@ static void test_every_layout_bytes(void)
 		CHECK(wrong == 0);
 	}
 
-	close(s.sv[0]);
-	close(s.sv[1]);
+	seat_close(&s);
 	free(a.pty.out);
 	tam_vte_term_free(&a.term);
 }

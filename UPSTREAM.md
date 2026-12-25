@@ -44,13 +44,7 @@ None yet.
 
 ## Carried unchanged
 
-- `protocols/wayland.xml` (wayland 1.24, as installed on Arch on
-  2026-11-17) and `protocols/xdg-shell.xml` (wayland-protocols, stable).
-  Our hand-written requests in `src/wl/proto.c` follow them, and
-  `tests/test_wire.c` checks every opcode we use against them.
-- `protocols/viewporter.xml` (wayland-protocols, stable) and
-  `protocols/fractional-scale-v1.xml` (wayland-protocols, staging), for
-  sharp text on scaled outputs (B1).
+None. The Wayland protocol files are in libtam from 0.3.27.
 
 ## Compared with, not taken
 
@@ -63,5 +57,5 @@ None yet.
   checked against `stb_truetype.h`.
 - The legacy key encoding was written from xterm's ctlseqs and checked
   against foot's `input.c` (`legacy_kbd_protocol`) and `keymap.h`.
-- The wire framing and fd passing were written from the Wayland protocol
+- The wire framing and fd passing (in libtam from 0.3.27) were written from the Wayland protocol
   documentation and checked against libwayland's `src/connection.c`.

@@ -1,8 +1,8 @@
 # Dependency ledger
 
 Every library tam-last uses is listed here, with why it is needed and
-which version removes it. The goal is the C library and libtam, and
-nothing else (`arch/principles.md`). Update this file in the same change
+which version removes it. The goal is the C library, libtam and
+tam-atom's window code, and nothing else (`arch/principles.md`). Update this file in the same change
 as any dependency change.
 
 ## Direct dependencies (0.0.1)
@@ -12,8 +12,7 @@ NEEDED.
 
 - **The C library** (glibc on Arch; musl must work too)
   - **Why:** system calls and standard C. We use X/Open 7 interfaces
-    (`-D_XOPEN_SOURCE=700`: `posix_openpt`, `shm_open`), plus
-    `_DEFAULT_SOURCE` in `src/wl/conn.c` alone for the `CMSG_*` macros.
+    (`-D_XOPEN_SOURCE=700`: `posix_openpt`).
   - **Planned exit:** none; it is the goal.
 - **libm** (the C library's maths half)
   - **Why:** `sqrtf`, `floorf`, `ceilf`, `roundf` in the rasterizer and
@@ -25,8 +24,14 @@ NEEDED.
     configuration file and `tam_path` for its location. From 0.3.15,
     `libtam-keymap.a` (libtam 0.31.0 or later) matches Compose and
     dead-key sequences. From 0.3.25, `libtam-vte.a` (libtam 0.36.0 or
-    later) is the terminal core.
+    later) is the terminal core. From 0.3.27, libtam 0.43.1 or later, as
+    tam-atom needs.
   - **Planned exit:** none; it is the goal.
+- **tam-atom** (static, `$(ATOM_PREFIX)/lib/libatom.a`, 0.6.20 or later)
+  - **Why:** from 0.3.27, the window, input, clipboard and shared-memory
+    code, and through it `libtam-wire`. tam-last had its own copy. The
+    linker takes only those parts, so no widget is in the binary.
+  - **Planned exit:** none.
 
 ## Build-time only
 
@@ -47,8 +52,8 @@ NEEDED.
 
 ## What other terminals use that we do not
 
-- **libwayland-client and wayland-scanner:** our own wire code
-  (`src/wl/`) and hand-written requests, checked against the XML.
+- **libwayland-client and wayland-scanner:** libtam-wire
+  and its generated protocol tables.
 - **xkbcommon:** our own evdev table and layout (libtam's `src/vte/`). The
   compositor's XKB keymap is read by libtam-keymap, only to choose a layout
   and the Compose key.

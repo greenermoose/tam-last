@@ -14,31 +14,17 @@ is opened at 96 dpi times that scale, so cells, padding and glyphs are
 all in device pixels, and the viewport shows the buffer at the logical
 size. There is one window per process until the server mode (P3).
 
-## The Wayland connection (`include/tam-last/wire.h`)
+## The window (tam-atom's `atom/wl.h` and `atom/shm.h`)
 
-- `struct tl_wire`: the socket, a 16 KiB input buffer with a read offset
-  (messages are decoded in place and the buffer is compacted only before
-  the next read), a 16 KiB output buffer, queues of 28 received and 28
-  outgoing file descriptors, and the object table.
-- The object table is an array of 1024 `{interface, data}` entries
-  indexed by object id. Ids are allocated lowest-free-first and reused
-  after the server's `delete_id`, as libwayland does, so they stay small
-  and the compositor's own table stays small too. An object we destroyed
-  is a zombie until `delete_id`; a released keyboard keeps its interface
-  so a keymap still in flight has its descriptor taken from the queue.
-- `struct tl_msg` builds one request (up to 4096 bytes, libwayland's
-  limit); `struct tl_event` reads one event, with a `bad` flag set by any
-  read past the end or any malformed string.
+`struct atom_wl_display` is the connection: the globals, the seat, who has
+focus, the clipboard and the input method. `struct atom_wl_window` is one
+window: its Wayland objects, the pending size, the frame callback id
+(non-zero while a frame is in flight), and two `struct atom_buffer`. Each is
+a shared-memory XRGB8888 image with a busy flag that `wl_buffer.release`
+clears. A buffer of the wrong size is replaced when it is next needed.
 
-## The window (`include/tam-last/window.h`, `shm.h`)
-
-Ids of the globals and our objects (including the viewport and the
-fractional-scale object, when the compositor offers them, and the
-viewport destination last set), the pending toplevel size, the frame
-callback id (non-zero while a frame is in flight), and two
-`struct tl_buffer`: a shared-memory XRGB8888 image, its `wl_buffer` id,
-and a busy flag cleared by `wl_buffer.release`. A buffer of the wrong
-size is replaced when it is next needed.
+Socket buffers, object ids and queued descriptors are libtam-wire's
+(`tam_wire.h`).
 
 ## The screen (`include/tam-last/term.h`)
 

@@ -34,7 +34,7 @@ IN THIS REPOSITORY
   key-path.md            every hop from a finger on a key to a program
                          reading bytes, and back to the screen: what
                          happens at each, and who controls it
-  data-structures.md     the wire buffers, the screen, the font cache
+  data-structures.md     the window, the screen, the font cache
                          and the keyboard state, as built today
   dependencies.md        every library tam-last uses, why, and which
                          version removes it

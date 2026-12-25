@@ -18,23 +18,7 @@ UPSTREAM.md lists each piece, its source file and commit, and how it was
 changed. The notices for those projects follow.
 
   None yet. tam-last 0.0.1 is written fresh; the other terminals have only
-  been read. Two files are carried unchanged as references, with their
-  own notices inside them:
-
-    protocols/wayland.xml      Copyright 2008-2011 Kristian Hoegsberg,
-                               2010-2011 Intel Corporation, 2012-2013
-                               Collabora, Ltd. (MIT-style licence, in the
-                               file)
-    protocols/xdg-shell.xml    Copyright 2008-2013 Kristian Hoegsberg,
-                               2013 Rafael Antognolli, 2013 Jasper St.
-                               Pierre, 2010-2013 Intel Corporation,
-                               2015-2017 Samsung Electronics Co., Ltd,
-                               2015-2017 Red Hat Inc. (MIT-style licence,
-                               in the file)
-    protocols/viewporter.xml   Copyright 2013-2016 Collabora, Ltd.
-                               (MIT-style licence, in the file)
-    protocols/fractional-scale-v1.xml
-                               Copyright 2022 Kenny Levinsen (MIT-style
-                               licence, in the file)
+  been read. The Wayland protocol tables linked in from libtam come from
+  files with their own notices, which libtam's COPYRIGHT names.
 
   When code is taken, its project's notice goes here in the same change.

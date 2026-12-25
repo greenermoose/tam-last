@@ -1,0 +1,52 @@
+W46 WINDOWS FROM TAM-ATOM (LG06)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred, after trying tam-keys on the shared Wayland code: "tam-keys works
+  well, start on tam-last". This is LG06 of libtam's P11.
+
+DONE
+
+  - 0.3.27: src/wl/, src/window.c, src/shm.c, their headers and protocols/
+    are gone. main.c calls tam-atom's window code.
+  - The plan left open whether to keep a small window layer here. About
+    1,200 of the 1,339 lines of window.c were the same as tam-atom's, so
+    there is no layer.
+  - tests/test_wire.c is gone. tam-atom has the same window tests, and
+    libtam tests the messages. test_session_keys.c plays the compositor
+    through libtam-wire.
+  - The warnings about a slow compositor moved to tam-atom as a callback.
+
+VERIFIED
+
+  make test and make sanitize pass, with the headless tam-pane check. The
+  release build's own make call works. No widget code is in the binary.
+
+FAILED
+
+  The warnings of 0.3.12 could never appear. The compositor says a window
+  is on a monitor only to a program that bound the monitor, and tam-last
+  did not. tam-atom does. With a headless tam-pane frozen for 2.5 s, 0.3.26
+  logged nothing and 0.3.27 logged "waited 2471 ms for frame done".
+
+CHANGED BEHAVIOUR
+
+  - The warning can also follow a time when the monitor was asleep.
+  - OSC 52 before any key or click sends no clipboard request. tam-pane
+    already refused one with no recent input behind it.
+  - Losing the last keyboard now counts as losing focus, so a held key
+    stops repeating.
+
+NOT TRIED
+
+  On screen. The clipboard, an input method and a layout switch are covered
+  only by tests.
+
+HANDOFF
+
+  To go back, use ~/.local/bin/tam-last-0.3.26. tam-bud 0.107.1 gives the
+  release build tam-atom's folder; older ones cannot build 0.3.27.
