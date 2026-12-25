@@ -19,6 +19,10 @@ export TIMING
 MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
 RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
 RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+RUN_EACH     = $(if $(MAKE_TIMER),$(MAKE_TIMER) each,sh -c 'shift; for c; do sh -c "$$c" || exit 1; done' _)
+# Build stages use every CPU, or share the jobs of an outer "make -j".
+JOBS        ?= $(shell nproc)
+PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
@@ -59,7 +63,7 @@ all:
 	+@$(RUN_SESSION) "tam-last: all" $(MAKE) --no-print-directory _all
 
 _all:
-	@$(RUN_STAGE) "Build tam-last" $(MAKE) --no-print-directory $(B)/tam-last
+	@$(RUN_STAGE) "Build tam-last" $(MAKE) $(PAR) --no-print-directory $(B)/tam-last
 	@$(RUN_STAGE) "Compile terminfo" $(MAKE) --no-print-directory $(B)/terminfo/t/tam-last
 
 $(B)/terminfo/t/tam-last: terminfo/tam-last.ti
@@ -86,10 +90,10 @@ test:
 	+@$(RUN_SESSION) "tam-last: test" $(MAKE) --no-print-directory _test
 
 _test:
-	@$(RUN_STAGE) "Build tam-last" $(MAKE) --no-print-directory $(B)/tam-last
+	@$(RUN_STAGE) "Build tam-last" $(MAKE) $(PAR) --no-print-directory $(B)/tam-last
 	@$(RUN_STAGE) "Compile terminfo" $(MAKE) --no-print-directory $(B)/terminfo/t/tam-last
-	@$(RUN_STAGE) "Build unit tests" $(MAKE) --no-print-directory $(TESTS)
-	@$(RUN_STAGE) "Unit tests" sh -c 'for t in $(TESTS); do "$$t" "$(B)/tests" || exit 1; done'
+	@$(RUN_STAGE) "Build unit tests" $(MAKE) $(PAR) --no-print-directory $(TESTS)
+	@$(RUN_EACH) "Unit tests" $(foreach t,$(TESTS),"$(t) $(B)/tests")
 	@$(RUN_STAGE) "Version and terminfo check" sh -c '\
 		test "$$($(B)/tam-last --version)" = "tam-last $(VERSION)" || \
 			{ echo "version: FAILED (binary does not say $(VERSION))"; exit 1; }; \
@@ -112,7 +116,7 @@ install:
 	+@$(RUN_SESSION) "tam-last: install" $(MAKE) --no-print-directory _install
 
 _install:
-	@$(RUN_STAGE) "Build tam-last" $(MAKE) --no-print-directory $(B)/tam-last
+	@$(RUN_STAGE) "Build tam-last" $(MAKE) $(PAR) --no-print-directory $(B)/tam-last
 	@$(RUN_STAGE) "Install tam-last" sh -c '\
 		install -Dm755 "$(B)/tam-last" "$(DESTDIR)$(BINDIR)/tam-last" && \
 		ln -sf tam-last "$(DESTDIR)$(BINDIR)/tam-last-client" && \
