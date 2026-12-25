@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <tam_keymap.h>
+
 #include "tam-last/shm.h"
 #include "tam-last/wire.h"
 
@@ -59,6 +61,11 @@ struct tl_display {
 	uint32_t last_serial;
 	uint32_t pointer_enter_serial;
 	int32_t repeat_rate, repeat_delay;
+	/* The session keymap (no groups: none we can read) and its active
+	 * group, from wl_keyboard. */
+	struct tam_keymap keymap;
+	uint32_t group;
+	bool keymap_warned;
 	/* Currently focused windows for seat devices. */
 	struct tl_window *kbd_focus;
 	struct tl_window *ptr_focus;

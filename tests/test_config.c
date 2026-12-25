@@ -13,7 +13,7 @@ int main(int argc, char **argv)
 	struct tl_config cfg;
 
 	tl_config_default(&cfg);
-	CHECK(strcmp(cfg.layout, "us") == 0);
+	CHECK(cfg.layout[0] == '\0'); /* the session's */
 	CHECK(cfg.size == 9.0f);
 	CHECK(cfg.pad == 2);
 	CHECK(cfg.osc52 == TAM_VTE_OSC52_WRITE);

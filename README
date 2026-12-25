@@ -41,7 +41,8 @@ WHAT IT DOES
     say) it draws at the output's real resolution, through the
     fractional-scale and viewporter protocols, so text stays sharp.
   - Its own keymap: the compositor's evdev key codes are turned into
-    characters by tables compiled into tam-last (a US layout for now).
+    characters by tables compiled into libtam. It follows the session's
+    layout; --layout or layout = in the configuration names another.
     There is no xkbcommon.
   - The legacy xterm key encoding, which every terminal program reads.
   - The escape sequences a shell and `ls --color` need: cursor movement,

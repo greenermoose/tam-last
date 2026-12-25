@@ -3,10 +3,15 @@ WHATNOW
 What tam-last is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W44
+Updated: 2026-12-24, with W45
 
 
 STATE
+
+  0.3.26 on dev (W45, KB19): follows the session's keyboard layout, active
+  group and compose: key, read from the compositor's keymap. --layout and
+  layout = still win. An unknown keymap types US. All in tam-last.
+  Not installed in ~/.local and not tried on screen.
 
   0.3.25 on dev (W44): the terminal core moved to libtam-vte (libtam
   0.36.0), shared with tam-balm. No change in behaviour. Changes to the
@@ -21,7 +26,7 @@ STATE
   multi-code-point emoji) still reaches the program once without paste
   brackets and resets local Compose. Verified `TL_TEXT_INPUT_PURPOSE_TERMINAL`
   and added a real PTY byte-recording fixture in `tests/test_session_keys.c`.
-  KB19 (0.3.26) is ready (libtam KB16 is done).
+
 
   0.3.23 on dev (W42): OSC 7777 footer docked flush against the bottom
   edge of the window as a dedicated chrome strip mirroring the top
@@ -34,7 +39,7 @@ STATE
 
   W40 (documents only). Keyboard slices are in
   plans/P08-keyboard-input.md.
-  KB05 is done (0.3.24, W43); KB19 (0.3.26) is ready.
+  KB05 and KB19 are done.
 
   0.3.21 on dev (W38): footer row for programs (OSC 7777), used by
   tam-clam 0.4.14 for key hints. Development build installed in
@@ -187,6 +192,8 @@ WAITING FOR FRED
     Check the 0.3.11 changes in daily use (0.3.1 polish plus header
     bar, libtam width table, strict number parsing, grapheme
     clusters, Devanagari fallback, and selection clear/copy fixes).
+  - KT5, the layout-switching trial, needs this build installed and
+    KB20 in tam-twig.
   - Open points in the plans: kitty decoding in libtam (P2); Sixel/kitty
     graphics (P3); when to call it 1.0.0 (P5); server-mode OOM scope and libtam VT consumer (P6).
     (Layouts stay in tam-last for now and will lift into libtam when

@@ -67,6 +67,8 @@ struct tl_session {
 	struct tam_vte_pty pty;
 	struct tam_vte_kbd kbd;
 	const struct tam_vte_layout *key_layout;
+	/* key_layout follows the session: no --layout or layout = given. */
+	bool follow_layout;
 	struct tam_vte_compose compose;
 	struct tl_config cfg;
 	char font_path[512];
@@ -200,7 +202,7 @@ static void usage(FILE *out)
 	      "  -f, --font FILE    a TrueType font file (default: $TAM_LAST_FONT,\n"
 	      "                     then JetBrains Mono, DejaVu Sans Mono, ...)\n"
 	      "  -s, --size POINTS  font size (default 9)\n"
-	      "  -l, --layout NAME  keyboard layout (default: us; 'list' prints available)\n"
+	      "  -l, --layout NAME  keyboard layout (default: the session's; 'list' prints them)\n"
 	      "      --term NAME    override $TERM (default: tam-last if installed, else xterm-256color)\n"
 	      "      --osc52 POLICY clipboard policy: write/copy (default), disabled/none,\n"
 	      "                     read/paste, both/copy-paste\n"
@@ -584,12 +586,63 @@ static void trace_append_line(struct tl_session *a, const char *line)
 	a->need_draw = true;
 }
 
+/* The session's active layout group. */
+static uint32_t session_group(const struct tl_display *d)
+{
+	return d->group < d->keymap.group_count ? d->group : 0;
+}
+
+/* The Compose key: Menu, or a key the session's compose: option chose. */
+static bool composes(const struct tl_session *a, uint32_t code)
+{
+	const struct tl_display *d = a->win.dpy;
+	if (code == TAM_VTE_KEY_COMPOSE)
+		return true;
+	return d != NULL && d->keymap.group_count != 0 &&
+		tam_keymap_key_sym_by_level(&d->keymap, code, session_group(d),
+			0) == TAM_KEYSYM_Multi_key;
+}
+
+/* The modifiers held. A key that composes is not one of them. */
+static unsigned session_mods(const struct tl_session *a)
+{
+	static const uint32_t keys[] = {
+		TAM_VTE_KEY_RIGHTALT, TAM_VTE_KEY_LEFTMETA,
+		TAM_VTE_KEY_RIGHTMETA, TAM_VTE_KEY_RIGHTCTRL,
+	};
+	struct tam_vte_kbd k = a->kbd;
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+		if (composes(a, keys[i]))
+			tam_vte_kbd_key(&k, keys[i], false);
+	return tam_vte_kbd_mods(&k);
+}
+
+/* Take the layout of the session's active group, unless one was named. A
+ * change drops a pending Compose or dead-key sequence. */
+static void follow_session_layout(struct tl_session *a)
+{
+	if (!a->follow_layout)
+		return;
+	const struct tl_display *d = a->win.dpy;
+	const struct tam_vte_layout *l = NULL;
+	if (d != NULL && d->keymap.group_count != 0)
+		l = tam_vte_layout_find(tam_keymap_group_name(&d->keymap,
+			session_group(d)));
+	if (l == NULL)
+		l = tam_vte_layout_default();
+	if (l == a->key_layout)
+		return;
+	a->key_layout = l;
+	tam_vte_kbd_set_layout(&a->kbd, l);
+	tam_vte_compose_reset(&a->compose);
+}
+
 static void trace_key(struct tl_session *a, uint32_t code, enum tam_vte_key_event ev,
 	const struct tam_vte_key_modes *m, const char *seq, size_t n,
 	const char *note)
 {
 	char line[512];
-	tam_vte_key_trace_format(line, sizeof(line), code, tam_vte_kbd_mods(&a->kbd),
+	tam_vte_key_trace_format(line, sizeof(line), code, session_mods(a),
 		ev, m, seq, n, note);
 	trace_append_line(a, line);
 }
@@ -625,7 +678,7 @@ static void send_key(struct tl_session *a, uint32_t code, enum tam_vte_key_event
 {
 	struct tam_vte_key_modes m = key_modes(a);
 	char seq[TAM_VTE_KEY_SEQ_MAX];
-	size_t n = tam_vte_key_encode_event(code, tam_vte_kbd_mods(&a->kbd), ev, &m, seq);
+	size_t n = tam_vte_key_encode_event(code, session_mods(a), ev, &m, seq);
 	if (n > 0)
 		(void)tam_vte_pty_queue(&a->pty, seq, n);
 	if (a->keys_mode)
@@ -793,7 +846,7 @@ static void update_cursor_shape(struct tl_session *a)
 		return;
 	}
 	bool mouse_app = a->term.mouse_mode != TAM_VTE_MOUSE_NONE &&
-		!(tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT);
+		!(session_mods(a) & TAM_VTE_MOD_SHIFT);
 	uint32_t shape = mouse_app ? TL_CURSOR_SHAPE_DEFAULT :
 		a->term.hover_link_id != 0 ? TL_CURSOR_SHAPE_POINTER :
 		TL_CURSOR_SHAPE_TEXT;
@@ -1172,7 +1225,7 @@ static void drain_paste(struct tl_session *a)
 static bool mouse_reporting(const struct tl_session *a)
 {
 	return a->term.mouse_mode != TAM_VTE_MOUSE_NONE &&
-		!(tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT);
+		!(session_mods(a) & TAM_VTE_MOD_SHIFT);
 }
 
 static void ptr_to_cell(const struct tl_session *a, double lx, double ly,
@@ -1224,7 +1277,7 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 
 static int mouse_mod_bits(const struct tl_session *a)
 {
-	unsigned m = tam_vte_kbd_mods(&a->kbd);
+	unsigned m = session_mods(a);
 	int bits = 0;
 	if (m & TAM_VTE_MOD_SHIFT)
 		bits |= 4;
@@ -1281,7 +1334,7 @@ static bool end_sequence(struct tl_session *a, uint32_t code, unsigned mods)
 	struct tam_vte_key_modes m = key_modes(a);
 	bool shortcut = (mods & (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_ALT | TAM_VTE_MOD_META)) != 0;
 	if (!shortcut &&
-	    (code == TAM_VTE_KEY_COMPOSE || tam_vte_key_char(code, mods, &m) != 0))
+	    (composes(a, code) || tam_vte_key_char(code, mods, &m) != 0))
 		return false;
 	tam_vte_compose_reset(&a->compose);
 	if (shortcut || code != TAM_VTE_KEY_BACKSPACE)
@@ -1294,6 +1347,7 @@ static bool end_sequence(struct tl_session *a, uint32_t code, unsigned mods)
 static void on_key(void *ud, uint32_t code, bool pressed)
 {
 	struct tl_session *a = ud;
+	follow_session_layout(a);
 	tam_vte_kbd_key(&a->kbd, code, pressed);
 	update_cursor_shape(a);
 	if (!pressed) {
@@ -1313,7 +1367,7 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 			send_key(a, code, TAM_VTE_KEY_RELEASE);
 		return;
 	}
-	unsigned mods = tam_vte_kbd_mods(&a->kbd);
+	unsigned mods = session_mods(a);
 	if (end_sequence(a, code, mods))
 		return;
 	if (a->close_confirm) {
@@ -1559,7 +1613,11 @@ static void on_key(void *ud, uint32_t code, bool pressed)
 		tam_vte_term_reset_view(&a->term);
 
 	bool ctrl_alt_meta = (mods & (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_ALT | TAM_VTE_MOD_META)) != 0;
-	if (!ctrl_alt_meta && code == TAM_VTE_KEY_COMPOSE) {
+	if (!ctrl_alt_meta && composes(a, code)) {
+		/* A compose: key is a key of its own to the program, so its
+		 * release is swallowed too. */
+		if (code != TAM_VTE_KEY_COMPOSE)
+			a->shortcut_code = code;
 		uint32_t dummy = 0;
 		(void)tam_vte_compose_feed(&a->compose, TAM_VTE_COMPOSE_START, &dummy);
 		if (a->keys_mode) {
@@ -1766,7 +1824,7 @@ static void on_pointer_button(void *ud, uint32_t button, bool pressed,
 	}
 	if (button == TL_BTN_LEFT) {
 		if (pressed) {
-			if ((tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_CTRL) != 0) {
+			if ((session_mods(a) & TAM_VTE_MOD_CTRL) != 0) {
 				const char *uri = tam_vte_term_link_uri(&a->term,
 					a->ptr_cx, view_abs_y(a, a->ptr_cy));
 				if (uri != NULL) {
@@ -1828,6 +1886,7 @@ static void on_focus_in(void *ud, const uint32_t *codes, size_t n)
 {
 	struct tl_session *a = ud;
 	tl_display_repeat_info(&a->srv->dpy, &a->repeat_rate, &a->repeat_delay);
+	follow_session_layout(a);
 	tam_vte_kbd_enter(&a->kbd, codes, n);
 	a->focused = true;
 	a->title_check_needed = true;
@@ -1850,7 +1909,9 @@ static void on_focus_out(void *ud)
 
 static void on_modifiers(void *ud, uint32_t depressed, uint32_t locked)
 {
-	tam_vte_kbd_modifiers(&((struct tl_session *)ud)->kbd, depressed, locked);
+	struct tl_session *a = ud;
+	follow_session_layout(a);
+	tam_vte_kbd_modifiers(&a->kbd, depressed, locked);
 }
 
 static void on_repeat_info(void *ud, int32_t rate, int32_t delay)
@@ -2027,7 +2088,9 @@ static int session_create(struct tl_server *srv,
 	const char *want_layout =
 		(req->layout_name != NULL && req->layout_name[0] != '\0') ?
 		req->layout_name : a->cfg.layout;
-	a->key_layout = tam_vte_layout_find(want_layout);
+	a->follow_layout = want_layout[0] == '\0';
+	a->key_layout = a->follow_layout ? tam_vte_layout_default() :
+		tam_vte_layout_find(want_layout);
 	if (a->key_layout == NULL) {
 		snprintf(err, errlen, "unknown layout: %s", want_layout);
 		free(a);

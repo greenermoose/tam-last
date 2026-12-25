@@ -292,7 +292,7 @@ static int on_ini(void *user, const char *section, const char *name,
 void tl_config_default(struct tl_config *cfg)
 {
 	memset(cfg, 0, sizeof(*cfg));
-	snprintf(cfg->layout, sizeof(cfg->layout), "%s", "us");
+	/* cfg->layout stays empty: follow the session's layout. */
 	cfg->size = 9.0f;
 	cfg->pad = 2;
 	cfg->osc52 = TAM_VTE_OSC52_WRITE;

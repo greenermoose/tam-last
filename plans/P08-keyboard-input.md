@@ -1,6 +1,6 @@
 # P08 — Deliver composed text to the terminal once
 
-**Status** — In progress, 0.3.24 and 0.3.26. Next: KB19.
+**Status** — Done 2026-12-24, 0.3.24 and 0.3.26.
 
 ## Goal
 
@@ -44,7 +44,7 @@ next free one and keep the KB number.
 
 ### KB19 — Follow the session keyboard layout (0.3.26)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.3.26
 - **Who:** agent
 - **Needs:** KB16
 - **Claim:** libtam src/vte/ (the key code moved there in 0.3.25), src/wl/, src/window.c, src/main.c, src/config.c,
@@ -57,6 +57,9 @@ next free one and keep the KB number.
   kitty mode.
 - **Done when:** Each built-in layout sends the expected bytes with the
   engine on and off. Existing escape sequences are unchanged.
+
+KB19 needed no libtam change: `src/main.c` picks the compiled layout and
+the Compose key from the session keymap.
 
 ## Dependencies, risks and open points
 

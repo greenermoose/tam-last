@@ -125,14 +125,51 @@ static int on_display(struct tl_display *dpy, struct tl_event *ev)
 	return 0;
 }
 
+/* Read the keymap the compositor sent. The text is untrusted: its size is
+ * bounded and libtam accepts only maps it wrote itself. pread rather than
+ * mmap, so a file that shrinks cannot fault us. */
+static void take_keymap(struct tl_display *dpy, uint32_t format, int fd,
+	uint32_t size)
+{
+	struct tam_keymap km = {0};
+	struct tam_keymap_error err = { .message = "no readable XKB text" };
+	bool ok = false;
+	char *text = NULL;
+	if (format == 1 && fd >= 0 && size > 0 && size <= TAM_KEYMAP_XKB_V1_MAX_SIZE)
+		text = malloc(size);
+	if (text != NULL) {
+		size_t got = 0;
+		while (got < size) {
+			ssize_t n = pread(fd, text + got, size - got, (off_t)got);
+			if (n < 0 && errno == EINTR)
+				continue;
+			if (n <= 0)
+				break;
+			got += (size_t)n;
+		}
+		ok = got == size &&
+			tam_keymap_from_xkb_v1(&km, text, size, &err) == TAM_KEYMAP_OK;
+		free(text);
+	}
+	if (!ok) {
+		memset(&km, 0, sizeof(km));
+		if (!dpy->keymap_warned)
+			fprintf(stderr, "tam-last: unknown keymap, typing US: %s\n",
+				err.message);
+		dpy->keymap_warned = true;
+	}
+	dpy->keymap = km;
+}
+
 static void on_keyboard(struct tl_display *dpy, struct tl_event *ev)
 {
 	switch (ev->opcode) {
 	case TL_KEYBOARD_KEYMAP: {
-		/* tam-last maps evdev codes with its own tables (see
-		 * arch/key-path.md), so the compositor's XKB text is not read. */
-		(void)tl_ev_u32(ev);
+		uint32_t format = tl_ev_u32(ev);
 		int fd = tl_ev_fd(ev);
+		uint32_t size = tl_ev_u32(ev);
+		if (!ev->bad)
+			take_keymap(dpy, format, fd, size);
 		if (fd >= 0)
 			close(fd);
 		break;
@@ -187,6 +224,9 @@ static void on_keyboard(struct tl_display *dpy, struct tl_event *ev)
 		uint32_t depressed = tl_ev_u32(ev);
 		(void)tl_ev_u32(ev); /* latched */
 		uint32_t locked = tl_ev_u32(ev);
+		uint32_t group = tl_ev_u32(ev);
+		if (!ev->bad)
+			dpy->group = group;
 		struct tl_window *win = dpy->kbd_focus;
 		if (!ev->bad && win != NULL && win->ev->modifiers != NULL)
 			win->ev->modifiers(win->ud, depressed, locked);

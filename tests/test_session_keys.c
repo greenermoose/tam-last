@@ -251,6 +251,345 @@ static void test_ime_commit_pty(void)
 	tam_vte_term_free(&a.term);
 }
 
+/* A stand-in compositor end for wl_keyboard: keymap and modifiers. */
+struct seat {
+	struct tl_wire srv;
+	struct tl_display dpy;
+	int sv[2];
+};
+
+static void seat_open(struct seat *s, struct tl_session *a)
+{
+	CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, s->sv) == 0);
+	fcntl(s->sv[0], F_SETFL, O_NONBLOCK);
+	fcntl(s->sv[1], F_SETFL, O_NONBLOCK);
+	tl_wire_init(&s->srv, s->sv[1]);
+	tl_wire_init(&s->dpy.wire, s->sv[0]);
+	s->dpy.keyboard = tl_wire_new_id(&s->dpy.wire, TL_IF_KEYBOARD, &s->dpy);
+	a->win.dpy = &s->dpy;
+	a->win.ev = &events;
+	a->win.ud = a;
+	s->dpy.kbd_focus = &a->win;
+}
+
+static void seat_deliver(struct seat *s, uint16_t opcode, struct tl_msg *m)
+{
+	CHECK(tl_wire_send(&s->srv, s->dpy.keyboard, opcode, m) == 0);
+	CHECK(tl_wire_flush(&s->srv) == 0);
+	CHECK(tl_display_dispatch(&s->dpy) == 0);
+}
+
+static void send_keymap_text(struct seat *s, uint32_t format,
+	const char *text, size_t len, uint32_t claimed)
+{
+	FILE *f = tmpfile();
+	CHECK(f != NULL);
+	if (f == NULL)
+		return;
+	CHECK(fwrite(text, 1, len, f) == len && fflush(f) == 0);
+	struct tl_msg m;
+	tl_msg_init(&m);
+	tl_msg_u32(&m, format);
+	tl_msg_fd(&m, fileno(f));
+	tl_msg_u32(&m, claimed);
+	seat_deliver(s, TL_KEYBOARD_KEYMAP, &m);
+	fclose(f);
+}
+
+/* The XKB text tam-pane would send, NUL included. */
+static size_t keymap_text(const char *layouts, const char *options,
+	char *buf, size_t cap)
+{
+	struct tam_keymap km;
+	const struct tam_keymap_spec spec = {
+		.layouts = layouts, .options = options,
+	};
+	size_t len = 0;
+	CHECK(tam_keymap_compile(&km, &spec, NULL) == TAM_KEYMAP_OK);
+	CHECK(tam_keymap_to_xkb_v1(&km, buf, cap, &len, NULL) == TAM_KEYMAP_OK);
+	return strlen(buf) + 1;
+}
+
+static void send_keymap(struct seat *s, const char *layouts,
+	const char *options)
+{
+	static char buf[TAM_KEYMAP_XKB_V1_MAX_SIZE];
+	size_t n = keymap_text(layouts, options, buf, sizeof(buf));
+	send_keymap_text(s, 1, buf, n, (uint32_t)n);
+}
+
+static void send_modifiers(struct seat *s, uint32_t depressed, uint32_t group)
+{
+	struct tl_msg m;
+	tl_msg_init(&m);
+	tl_msg_u32(&m, 1);
+	tl_msg_u32(&m, depressed);
+	tl_msg_u32(&m, 0);
+	tl_msg_u32(&m, 0);
+	tl_msg_u32(&m, group);
+	seat_deliver(s, TL_KEYBOARD_MODIFIERS, &m);
+}
+
+/* One key with the compositor's modifier mask. */
+static bool types(struct tl_session *a, struct seat *s, uint32_t depressed,
+	uint32_t code, const char *want)
+{
+	send_modifiers(s, depressed, s->dpy.group);
+	press(a, code);
+	bool same = queued(a, want);
+	send_modifiers(s, 0, s->dpy.group);
+	return same;
+}
+
+/* The keypad operators have their own keysyms. */
+static uint32_t symbol_char(tam_keysym_t sym)
+{
+	switch (sym) {
+	case TAM_KEYSYM_KP_Divide: return '/';
+	case TAM_KEYSYM_KP_Multiply: return '*';
+	case TAM_KEYSYM_KP_Subtract: return '-';
+	case TAM_KEYSYM_KP_Add: return '+';
+	default: return tam_keysym_to_utf32(sym);
+	}
+}
+
+/* Every compiled-in table gives libtam-keymap's characters at every level. */
+static void test_layout_tables(void)
+{
+	static const unsigned level_mods[4] = {
+		0, TAM_VTE_MOD_SHIFT, TAM_VTE_MOD_ALTGR,
+		TAM_VTE_MOD_ALTGR | TAM_VTE_MOD_SHIFT,
+	};
+	for (size_t i = 0; i < tam_keymap_builtin_count(); i++) {
+		const char *name = tam_keymap_builtin_name(i);
+		const struct tam_vte_layout *l = tam_vte_layout_find(name);
+		struct tam_keymap km;
+		const struct tam_keymap_spec spec = { .layouts = name };
+		CHECK(l != NULL);
+		CHECK(tam_keymap_compile(&km, &spec, NULL) == TAM_KEYMAP_OK);
+		CHECK(strcmp(tam_keymap_group_name(&km, 0), name) == 0);
+		unsigned wrong = 0;
+		for (uint32_t code = 0; l != NULL && code < TAM_VTE_KEY_COUNT; code++)
+			for (unsigned level = 0; level < 4; level++) {
+				uint32_t ours = tam_vte_layout_lookup(l, code,
+					level_mods[level], false);
+				if (ours < 0x20u || (ours & TAM_VTE_KEY_DEAD_BIT) != 0)
+					continue;
+				wrong += ours != symbol_char(
+					tam_keymap_key_sym_by_level(&km, code,
+						0, level));
+			}
+		if (wrong != 0)
+			fprintf(stderr, "%s: %u symbols differ\n", name, wrong);
+		CHECK(wrong == 0);
+	}
+}
+
+static void test_session_layout(void)
+{
+	static struct tl_session a;
+	static struct seat s;
+	CHECK(tam_vte_term_init(&a.term, DEFAULT_COLS, DEFAULT_ROWS) == 0);
+	tam_vte_compose_init(&a.compose);
+	tam_vte_kbd_init(&a.kbd);
+	a.key_layout = tam_vte_layout_default();
+	a.follow_layout = true;
+	seat_open(&s, &a);
+
+	static const struct {
+		const char *layout;
+		uint32_t depressed, code;
+		const char *want;
+	} bytes[] = {
+		{ "us", 0, TAM_VTE_KEY_Y, "y" },
+		{ "us-intl", TAM_VTE_XKB_MOD5, TAM_VTE_KEY_E, "é" },
+		{ "de", 0, TAM_VTE_KEY_Y, "z" },
+		{ "de", TAM_VTE_XKB_MOD5, TAM_VTE_KEY_Q, "@" },
+		{ "de", TAM_VTE_XKB_CTRL, TAM_VTE_KEY_Y, "\x1a" },
+		{ "de", 0, TAM_VTE_KEY_UP, "\x1b[A" },
+		{ "de", TAM_VTE_XKB_CTRL, TAM_VTE_KEY_UP, "\x1b[1;5A" },
+		{ "de", 0, TAM_VTE_KEY_F5, "\x1b[15~" },
+		{ "de", 0, TAM_VTE_KEY_ENTER, "\r" },
+		{ "fr", 0, TAM_VTE_KEY_Q, "a" },
+		{ "fr", TAM_VTE_XKB_CTRL, TAM_VTE_KEY_Q, "\x01" },
+		{ "fr", TAM_VTE_XKB_MOD5, TAM_VTE_KEY_0, "@" },
+		{ "uk", TAM_VTE_XKB_SHIFT, TAM_VTE_KEY_3, "£" },
+		{ "dvorak", 0, TAM_VTE_KEY_Q, "'" },
+		{ "colemak", 0, TAM_VTE_KEY_E, "f" },
+	};
+	for (size_t i = 0; i < sizeof(bytes) / sizeof(bytes[0]); i++) {
+		send_keymap(&s, bytes[i].layout, NULL);
+		CHECK(types(&a, &s, bytes[i].depressed, bytes[i].code,
+			bytes[i].want));
+	}
+
+	/* A repeat and kitty mode use the same layout. */
+	send_keymap(&s, "de", NULL);
+	on_key(&a, TAM_VTE_KEY_Y, true);
+	send_key(&a, TAM_VTE_KEY_Y, TAM_VTE_KEY_REPEAT);
+	on_key(&a, TAM_VTE_KEY_Y, false);
+	CHECK(queued(&a, "zz"));
+	tam_vte_term_feed(&a.term, "\x1b[=10u", 6); /* all keys, events */
+	CHECK(tam_vte_term_kitty_kbd_flags(&a.term) != 0);
+	on_key(&a, TAM_VTE_KEY_Y, true);
+	send_key(&a, TAM_VTE_KEY_Y, TAM_VTE_KEY_REPEAT);
+	on_key(&a, TAM_VTE_KEY_Y, false);
+	CHECK(queued(&a, "\x1b[122u\x1b[122;1:2u\x1b[122;1:3u"));
+
+	/* A compose: key sends nothing of its own, press or release. */
+	send_keymap(&s, "us", "compose:caps");
+	press(&a, TAM_VTE_KEY_CAPSLOCK);
+	CHECK(queued(&a, ""));
+	CHECK(tam_vte_compose_active(&a.compose));
+	tam_vte_compose_reset(&a.compose);
+	tam_vte_term_feed(&a.term, "\x1b[=0u", 5);
+
+	/* Menu, Caps and Right Alt each start a sequence, before the first
+	 * modifiers event and after it. */
+	static const struct { const char *options; uint32_t code; } keys[] = {
+		{ "compose:menu", TAM_VTE_KEY_COMPOSE },
+		{ "compose:caps", TAM_VTE_KEY_CAPSLOCK },
+		{ "compose:ralt", TAM_VTE_KEY_RIGHTALT },
+	};
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		send_keymap(&s, "de", keys[i].options);
+		for (int masks = 0; masks < 2; masks++) {
+			tam_vte_kbd_leave(&a.kbd);
+			if (masks)
+				send_modifiers(&s, 0, 0);
+			press(&a, keys[i].code);
+			CHECK(tam_vte_compose_active(&a.compose));
+			CHECK(queued(&a, ""));
+			tam_vte_compose_reset(&a.compose);
+			send_keymap(&s, "us", keys[i].options);
+			press(&a, keys[i].code);
+			press(&a, TAM_VTE_KEY_APOSTROPHE);
+			press(&a, TAM_VTE_KEY_E);
+			CHECK(queued(&a, "é"));
+			send_keymap(&s, "de", keys[i].options);
+		}
+	}
+
+	/* A group switch changes the next key and drops a pending accent. */
+	send_keymap(&s, "us-intl,de", NULL);
+	send_modifiers(&s, 0, 0);
+	CHECK(types(&a, &s, 0, TAM_VTE_KEY_Y, "y"));
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	CHECK(tam_vte_compose_active(&a.compose));
+	send_modifiers(&s, 0, 1);
+	CHECK(!tam_vte_compose_active(&a.compose));
+	CHECK(types(&a, &s, 0, TAM_VTE_KEY_Y, "z"));
+	send_modifiers(&s, 0, 9); /* out of range: the first group */
+	CHECK(types(&a, &s, 0, TAM_VTE_KEY_Y, "y"));
+	send_modifiers(&s, 0, 0);
+
+	/* A damaged, foreign or oversized keymap types US. */
+	static char text[TAM_KEYMAP_XKB_V1_MAX_SIZE];
+	size_t n = keymap_text("de", NULL, text, sizeof(text));
+	const char *foreign = "xkb_keymap {\n};\n";
+	struct { uint32_t format; const char *text; size_t len; uint32_t size; }
+	bad[] = {
+		{ 1, text, n / 2, (uint32_t)(n / 2) },
+		{ 1, text, n / 2, (uint32_t)n },
+		{ 1, foreign, strlen(foreign), (uint32_t)strlen(foreign) },
+		{ 1, text, n, TAM_KEYMAP_XKB_V1_MAX_SIZE + 1u },
+		{ 1, text, n, 0 },
+		{ 0, text, n, (uint32_t)n },
+	};
+	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+		send_keymap(&s, "de", NULL);
+		CHECK(types(&a, &s, 0, TAM_VTE_KEY_Y, "z"));
+		send_keymap_text(&s, bad[i].format, bad[i].text, bad[i].len,
+			bad[i].size);
+		CHECK(s.dpy.keymap.group_count == 0);
+		CHECK(types(&a, &s, 0, TAM_VTE_KEY_Y, "y"));
+	}
+	CHECK(s.dpy.keymap_warned);
+
+	/* A named layout wins; the session's compose: key still composes. */
+	a.follow_layout = false;
+	a.key_layout = tam_vte_layout_find("us");
+	tam_vte_kbd_set_layout(&a.kbd, a.key_layout);
+	send_keymap(&s, "de,fr", "compose:caps");
+	send_modifiers(&s, 0, 1);
+	CHECK(types(&a, &s, 0, TAM_VTE_KEY_Y, "y"));
+	press(&a, TAM_VTE_KEY_CAPSLOCK);
+	press(&a, TAM_VTE_KEY_APOSTROPHE);
+	press(&a, TAM_VTE_KEY_E);
+	CHECK(queued(&a, "é"));
+
+	close(s.sv[0]);
+	close(s.sv[1]);
+	free(a.pty.out);
+	tam_vte_term_free(&a.term);
+}
+
+/* Following the session sends the same bytes as naming the layout, for
+ * every built-in layout and key: plain, Shift, Ctrl, AltGr, with repeats,
+ * in legacy and kitty modes. */
+static void test_every_layout_bytes(void)
+{
+	static const uint32_t masks[] = {
+		0, TAM_VTE_XKB_SHIFT, TAM_VTE_XKB_CTRL, TAM_VTE_XKB_MOD5,
+		TAM_VTE_XKB_MOD5 | TAM_VTE_XKB_SHIFT,
+	};
+	static struct tl_session a;
+	static struct seat s;
+	CHECK(tam_vte_term_init(&a.term, DEFAULT_COLS, DEFAULT_ROWS) == 0);
+	tam_vte_compose_init(&a.compose);
+	tam_vte_kbd_init(&a.kbd);
+	seat_open(&s, &a);
+
+	for (size_t i = 0; i < tam_keymap_builtin_count(); i++) {
+		const char *name = tam_keymap_builtin_name(i);
+		send_keymap(&s, name, NULL);
+		unsigned wrong = 0;
+		for (int kitty = 0; kitty < 2; kitty++) {
+			tam_vte_term_feed(&a.term,
+				kitty ? "\x1b[=11u" : "\x1b[=00u", 6);
+			for (size_t m = 0; m < sizeof(masks) / sizeof(masks[0]); m++)
+				for (uint32_t code = 1; code < 128; code++) {
+					char got[2][256];
+					size_t n[2];
+					if (tam_vte_key_is_modifier(code) ||
+					    code == TAM_VTE_KEY_PAGEUP ||
+					    code == TAM_VTE_KEY_PAGEDOWN)
+						continue;
+					for (int named = 0; named < 2; named++) {
+						a.follow_layout = !named;
+						a.key_layout = named ?
+							tam_vte_layout_find(name) :
+							tam_vte_layout_default();
+						tam_vte_kbd_set_layout(&a.kbd,
+							a.key_layout);
+						tam_vte_compose_reset(&a.compose);
+						send_modifiers(&s, masks[m], 0);
+						on_key(&a, code, true);
+						send_key(&a, code,
+							TAM_VTE_KEY_REPEAT);
+						on_key(&a, code, false);
+						n[named] = a.pty.out_len < 256 ?
+							a.pty.out_len : 256;
+						if (n[named] > 0)
+							memcpy(got[named], a.pty.out,
+								n[named]);
+						a.pty.out_len = 0;
+					}
+					wrong += n[0] != n[1] ||
+						memcmp(got[0], got[1], n[0]) != 0;
+				}
+		}
+		if (wrong != 0)
+			fprintf(stderr, "%s: %u keys differ\n", name, wrong);
+		CHECK(wrong == 0);
+	}
+
+	close(s.sv[0]);
+	close(s.sv[1]);
+	free(a.pty.out);
+	tam_vte_term_free(&a.term);
+}
+
 int main(void)
 {
 	static struct tl_session a;
@@ -326,5 +665,8 @@ int main(void)
 	tam_vte_term_free(&a.term);
 
 	test_ime_commit_pty();
+	test_layout_tables();
+	test_session_layout();
+	test_every_layout_bytes();
 	CHECK_DONE("test_session_keys");
 }

@@ -50,7 +50,8 @@ NEEDED.
 - **libwayland-client and wayland-scanner:** our own wire code
   (`src/wl/`) and hand-written requests, checked against the XML.
 - **xkbcommon:** our own evdev table and layout (libtam's `src/vte/`). The
-  compositor's XKB keymap is received and closed unread.
+  compositor's XKB keymap is read by libtam-keymap, only to choose a layout
+  and the Compose key.
 - **FreeType, fontconfig, harfbuzz** (foot through fcft, and almost every
   other terminal): our own TrueType parser and rasterizer, and a short
   list of font paths. Fred decided on 2026-11-17 that FreeType would come

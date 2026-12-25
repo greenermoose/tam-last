@@ -1,0 +1,38 @@
+W45 FOLLOW THE SESSION KEYBOARD LAYOUT (KB19)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Plan: do the next work slice of tam-last", then "Start the plan".
+
+DONE
+
+  - 0.3.26: windows read the compositor's keymap and follow its active
+    group. --layout and layout = still win. The configuration default is
+    now empty, which means the session's layout.
+  - The session's compose: key starts Compose, and its press and release
+    send nothing.
+  - An unknown or damaged keymap types US, logged once. The file is read
+    with pread, as in tam-atom.
+  - A layout change drops a pending accent.
+  - All in tam-last; libtam is unchanged and needs no new version.
+
+VERIFIED
+
+  make test and make sanitize pass, with the headless tam-pane check.
+  New tests in tests/test_session_keys.c send keymaps over a socket:
+  bytes for each built-in layout, repeat, kitty mode, group switches,
+  Menu, Caps and Right Alt as Compose, a named layout, and bad keymaps.
+
+FAILED
+
+  The plan put the keymap handling in libtam. Other work there held its
+  version and tests, and the existing calls were enough.
+
+HANDOFF
+
+  The keyboard slices here are done. Not installed and not tried on
+  screen.

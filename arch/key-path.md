@@ -50,7 +50,9 @@ Ctrl+C is not bound, so it goes to the window with keyboard focus as
 Wayland events on `wl_keyboard`:
 
 - `keymap` (once, and when the layout changes): an XKB keymap as text, in
-  a file descriptor. **tam-last closes it unread** (`src/window.c`).
+  a file descriptor. tam-last reads it (`src/window.c`).
+  libtam-keymap accepts only the text tam-pane writes; any other keymap
+  types US and is logged once.
 - `enter`: focus arrives, with the keys already held.
 - `key`: serial, time, the **evdev code unchanged** (29, then 46), and
   pressed or released.
@@ -79,8 +81,12 @@ are in libtam's `src/vte/` (`libtam-vte.a`), which tam-balm shares.
 2. `keys_map.c` updates the held-key bitmap. Held modifiers come
    from our own bitmap, not from the compositor's masks: Ctrl is held
    because code 29 is down.
-3. `keys_encode.c` turns code 46 plus Ctrl into bytes. The US
-   layout says code 46 types `c`; Ctrl folds letters into C0 controls,
+3. `keys_encode.c` turns code 46 plus Ctrl into bytes. The layout is
+   the session keymap's active group, unless `--layout` or `layout =`
+   names one; `src/main.c` picks it from libtam's compiled tables. A
+   `compose:` key from the session starts Compose either way, and a
+   change of layout drops a pending accent. On the US
+   layout, code 46 types `c`; Ctrl folds letters into C0 controls,
    so Ctrl+C is the single byte `0x03`. Cursor and function keys become
    CSI or SS3 sequences instead (Up is `ESC [ A`, or `ESC O A` after a
    program sets DECCKM; Ctrl+Up is `ESC [ 1 ; 5 A`).

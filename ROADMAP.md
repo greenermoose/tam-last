@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.25` (branch `dev`)
+- **Current version:** `0.3.26` (branch `dev`)
 - **Progress:** 3 of 6 phases done (PH01–PH03 done; PH04 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -27,7 +27,8 @@ Fred decided these on 2026-11-17:
   `libtam`, giving full control over the key path from evdev to TUI apps.
 - `foot` is the primary reference; other terminals are read for ideas.
 - Keys are mapped from evdev codes by our own compiled-in keymap rather
-  than reading the compositor's XKB keymap.
+  than reading the compositor's XKB keymap. (The layout choice was
+  replaced on 2026-12-24, below.)
 - Text is drawn from TrueType fonts by our own rasterizer; Fred compared
   0.0.2 side by side with `foot` and found it as crisp, so FreeType stays
   out.
@@ -37,6 +38,12 @@ Recorded on 2026-11-28:
 - Fred has been using `tam-last` in place of `foot` since Tamlinux 0.7.0
   (2026-11-26), with `foot` kept installed as fallback while PH04 dogfooding
   runs.
+
+Recorded on 2026-12-24 (KB19):
+
+- `tam-last` follows the session's layout and `compose:` key, read from the
+  compositor's keymap. A named layout still wins. Characters still come from
+  compiled tables, without xkbcommon.
 
 ## Phases and milestones
 
@@ -94,6 +101,7 @@ Recorded on 2026-11-28:
 | **0.3.23** | Dock the OSC 7777 footer flush to the bottom edge matching the window header chrome and focus dimming | Done (2026-12-23) |
 | **0.3.24** | Treat inserted multiline/control IME text as a paste with bracketed paste when enabled (KB05) | Done (2026-12-24) |
 | **0.3.25** | Move the terminal core to `libtam-vte`, shared with `tam-balm` | Done (2026-12-24) |
+| **0.3.26** | Follow the session's keyboard layout and `compose:` key (KB19) | Done (2026-12-24) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)
@@ -112,12 +120,12 @@ Recorded on 2026-11-28:
 ## Keyboard slices · [P08](plans/P08-keyboard-input.md)
 
 Treat inserted multiline text as a paste, then follow the session's keyboard
-layout. Say "Do the next work slice for tam-last" to continue.
+layout. Both slices are done.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.24** | Treat inserted multiline text as a paste (KB05) | Done (2026-12-24) |
-| **0.3.26** | Follow the session keyboard layout (KB19) | Planned |
+| **0.3.26** | Follow the session keyboard layout (KB19) | Done (2026-12-24) |
 
 ## How a milestone is done
 
