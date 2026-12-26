@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.27` (branch `dev`)
+- **Current version:** `0.3.28` (branch `dev`)
 - **Progress:** 3 of 6 phases done (PH01–PH03 done; PH04 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -103,6 +103,7 @@ Recorded on 2026-12-24 (KB19):
 | **0.3.25** | Move the terminal core to `libtam-vte`, shared with `tam-balm` | Done (2026-12-24) |
 | **0.3.26** | Follow the session's keyboard layout and `compose:` key (KB19) | Done (2026-12-24) |
 | **0.3.27** | Windows come from tam-atom, Wayland messages from libtam (LG06) | Done (2026-12-25) |
+| **0.3.28** | Make runs without the timer when it cannot start | Done (2026-12-26) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)
