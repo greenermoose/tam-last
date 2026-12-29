@@ -1,0 +1,45 @@
+W47 BACKDROP TREE WALLPAPER
+
+Date: 2026-12-29
+AI harness: agy 1.6.5
+AI model: Gemini Helium (High)
+
+GUIDANCE
+
+  Fred: "Show the Tamlinux wallpaper on the backdrop of tam-last windows.
+  The blank space after the $ prompt line in tam-clam is the backdrop."
+  Selected Approach A: software-rendered per-window tree inside
+  tam-last's opaque XRGB8888 buffer.
+
+DONE
+
+  - libtam 0.55.0: added TAM_VTE_WALLPAPER_* constants,
+    tam_vte_wallpaper_pt_tenths(), tam_vte_backdrop_start_row(), and
+    tam_vte_render_backdrop_tree() in include/tam_vte_render.h and
+    src/vte/render.c, with unit tests in tests/test_vte_render.c (sizing
+    clamps, main-screen blend, alt_screen hiding, hiding the full tree
+    once the lowest used row reaches its bounding box including blank
+    interior rows, non-default bg / inverse / cursor / selection
+    occlusion, partial dirty-row redraw matching full redraw, no
+    double-blend on undrawn rows, tiny-grid safety). Existing libtam-vte
+    signatures are unchanged so tam-balm continues to build unmodified.
+  - tam-last 0.3.29: added wallpaper = yes/no (default yes) in config.h,
+    config.c, and tests/test_config.c; bumped libtam guard to >= 0.55.0;
+    cached an ASCII-only scaled tree font in struct tl_session updated
+    from layout() and released on session_destroy(); tracked
+    prev_tree_shown[2] per buffer so show/hide transitions redraw cleanly
+    with zero ghosting; called tam_vte_render_backdrop_tree() right after
+    tam_vte_render_rows() in draw().
+  - Verified libtam make test (including ASan/UBSan test_vte_render) and
+    installed libtam 0.55.0 to ~/.local. Verified tam-last make test,
+    make sanitize (including headless tam-pane check), readelf -d
+    (libc.so.6 and libm.so.6 only), and installed tam-last 0.3.29 to
+    ~/.local/bin on bosgame.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Ready for Fred's live trial in a new tam-last window running tam-clam.

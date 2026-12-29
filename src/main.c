@@ -24,8 +24,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 36
-#error "tam-last needs libtam 0.36.0 or later (libtam-vte)"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 55
+#error "tam-last needs libtam 0.55.0 or later (libtam-vte backdrop wallpaper)"
 #endif
 
 #include "tam-last/action.h"
@@ -64,6 +64,11 @@ struct tl_session {
 	struct atom_wl_window win;
 	struct tam_vte_term term;
 	struct tam_vte_font *font; /* borrowed from srv->fonts */
+	struct tam_vte_font *tree_font; /* borrowed from srv->fonts; NULL if off */
+	char tree_font_path[512];
+	int tree_pt_tenths;
+	int tree_dpi;
+	bool prev_tree_shown[2];
 	struct tam_vte_pty pty;
 	struct tam_vte_kbd kbd;
 	const struct tam_vte_layout *key_layout;
@@ -417,9 +422,36 @@ static void draw(struct tl_session *a, bool force)
 			if (y >= 0)
 				a->buf_dirty[idx][y] = true;
 	}
+	bool tree_shown = false;
+	if (a->cfg.wallpaper && a->tree_font != NULL && !a->term.alt_screen &&
+	    a->font->cell_w > 0 && a->font->cell_h > 0 &&
+	    a->tree_font->cell_w > 0 && a->tree_font->cell_h > 0) {
+		int grid_w = a->term.cols * a->font->cell_w;
+		int grid_h = a->term.rows * a->font->cell_h;
+		int tw = TAM_VTE_WALLPAPER_COLS * a->tree_font->cell_w;
+		int th = TAM_VTE_WALLPAPER_ROWS * a->tree_font->cell_h;
+		if (tw > 0 && th > 0 && tw <= grid_w && th <= grid_h) {
+			int tree_y0 = a->pad + (grid_h - th) / 2;
+			int start_row = tam_vte_backdrop_start_row(&a->term);
+			tree_shown = (tree_y0 >=
+				a->pad + start_row * a->font->cell_h);
+		}
+	}
+	if (tree_shown != a->prev_tree_shown[idx]) {
+		full = true;
+		a->prev_tree_shown[idx] = tree_shown;
+	}
 	tam_vte_render_rows(&a->term, a->font, &a->term.pal, term_px, b->width,
 		term_h, a->pad, a->focused, &a->sel,
 		a->search.active ? &a->search : NULL, a->buf_dirty[idx], full);
+	if (tree_shown)
+		tam_vte_render_backdrop_tree(&a->term, a->font, a->tree_font,
+			&a->term.pal, term_px, b->width, term_h, a->pad,
+			a->focused, &a->sel,
+			a->search.active ? &a->search : NULL,
+			a->buf_dirty[idx], full,
+			TAM_VTE_WALLPAPER_LEAF_RGB,
+			TAM_VTE_WALLPAPER_TRUNK_RGB);
 	if (a->urls.active)
 		tam_vte_render_urls(&a->term, a->font, &a->term.pal, term_px,
 			b->width, term_h, a->pad, &a->urls);
@@ -697,6 +729,47 @@ static int to_logical(const struct tl_session *a, int v)
 	return (int)(((long)v * 120 + a->scale120 - 1) / a->scale120);
 }
 
+/* Acquire or drop the cached font for the subdued Large Tamlinux tree
+ * wallpaper so it scales with the terminal content area and output DPI. */
+static void update_tree_font(struct tl_session *a, int term_h)
+{
+	if (!a->cfg.wallpaper || term_h <= 0 || a->font_path[0] == '\0') {
+		if (a->tree_font != NULL) {
+			tam_vte_font_cache_release(&a->srv->fonts, a->tree_font);
+			a->tree_font = NULL;
+			a->tree_font_path[0] = '\0';
+			a->tree_pt_tenths = 0;
+			a->tree_dpi = 0;
+			a->buf_full[0] = a->buf_full[1] = true;
+		}
+		return;
+	}
+	int term_lh = to_logical(a, term_h);
+	int pt_tenths = tam_vte_wallpaper_pt_tenths(term_lh);
+	int dpi = (int)((96L * a->scale120 + 60) / 120);
+	if (a->tree_font != NULL && a->tree_pt_tenths == pt_tenths &&
+	    a->tree_dpi == dpi && strcmp(a->tree_font_path, a->font_path) == 0)
+		return;
+
+	struct tam_vte_font_key key;
+	memset(&key, 0, sizeof(key));
+	snprintf(key.path, sizeof(key.path), "%s", a->font_path);
+	key.pt_tenths = pt_tenths;
+	key.dpi = dpi;
+	char err[300];
+	struct tam_vte_font *nf = tam_vte_font_cache_acquire(&a->srv->fonts,
+		&key, err, sizeof(err));
+	if (nf == NULL)
+		return;
+	if (a->tree_font != NULL)
+		tam_vte_font_cache_release(&a->srv->fonts, a->tree_font);
+	a->tree_font = nf;
+	snprintf(a->tree_font_path, sizeof(a->tree_font_path), "%s", a->font_path);
+	a->tree_pt_tenths = pt_tenths;
+	a->tree_dpi = dpi;
+	a->buf_full[0] = a->buf_full[1] = true;
+}
+
 /* Fit the grid to the window's logical size at the current scale. */
 static void layout(struct tl_session *a)
 {
@@ -734,6 +807,7 @@ static void layout(struct tl_session *a)
 	a->footer_h = fh;
 	if (old_fh != a->footer_h)
 		a->buf_full[0] = a->buf_full[1] = true;
+	update_tree_font(a, term_h);
 	int rows = total_rows - bar_rows;
 	if (cols < 1)
 		cols = 1;
@@ -2225,6 +2299,7 @@ static void session_destroy(struct tl_server *srv, size_t idx)
 	atom_wl_window_close(&a->win);
 	tam_vte_pty_close(&a->pty);
 	tam_vte_term_free(&a->term);
+	tam_vte_font_cache_release(&srv->fonts, a->tree_font);
 	tam_vte_font_cache_release(&srv->fonts, a->font);
 	free(a);
 

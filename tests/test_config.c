@@ -185,5 +185,17 @@ int main(int argc, char **argv)
 	CHECK(tl_config_load_string(&cfg, "[main]\nheader = bogus\n") == 0 &&
 		!cfg.header);
 
+	/* Backdrop tree wallpaper (default true). */
+	tl_config_default(&cfg);
+	CHECK(cfg.wallpaper);
+	CHECK(tl_config_load_string(&cfg, "[main]\nwallpaper = no\n") == 0 &&
+		!cfg.wallpaper);
+	CHECK(tl_config_load_string(&cfg, "[main]\nwallpaper = true\n") == 0 &&
+		cfg.wallpaper);
+	CHECK(tl_config_load_string(&cfg, "[main]\nwallpaper = 0\n") == 0 &&
+		!cfg.wallpaper);
+	CHECK(tl_config_load_string(&cfg, "[main]\nwallpaper = bogus\n") == 0 &&
+		!cfg.wallpaper);
+
 	CHECK_DONE("test_config");
 }
