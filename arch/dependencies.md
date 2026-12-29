@@ -10,7 +10,7 @@ as any dependency change.
 `readelf -d build/tam-last` lists only `libc.so.6` and `libm.so.6` as
 NEEDED.
 
-- **The C library** (glibc on Arch; musl must work too)
+- **The C library** (glibc on Arch and Gentoo, musl on Alpine and Void)
   - **Why:** system calls and standard C. We use X/Open 7 interfaces
     (`-D_XOPEN_SOURCE=700`: `posix_openpt`).
   - **Planned exit:** none; it is the goal.
