@@ -3,7 +3,7 @@
 `tam-last` is Tamlinux's Wayland terminal emulator, written in C17 with
 only libc and `libtam`.
 
-- **Current version:** `0.3.29` (branch `dev`)
+- **Current version:** `0.3.30` (branch `dev`)
 - **Progress:** 3 of 6 phases done (PH01–PH03 done; PH04 in progress)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -105,6 +105,7 @@ Recorded on 2026-12-24 (KB19):
 | **0.3.27** | Windows come from tam-atom, Wayland messages from libtam (LG06) | Done (2026-12-25) |
 | **0.3.28** | Make runs without the timer when it cannot start | Done (2026-12-26) |
 | **0.3.29** | Show the subdued Large Tamlinux tree wallpaper on unwritten backdrop cells (`wallpaper = yes`/`no` config, `libtam` 0.55.0) | Developed (2026-12-29); Fred's trial pending |
+| **0.3.30** | The close X is the one every program window has (`tam-atom` 0.6.37, `libtam` 0.62.0) | Developed (2026-12-30) |
 | **0.3.x** | Fixes from daily use, recorded in `bugs/` | In progress |
 
 ### Phase PH05: The Tamlinux terminal (1.0.0) — [P05-tamlinux-terminal.md](plans/P05-tamlinux-terminal.md)

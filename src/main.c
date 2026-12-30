@@ -3,6 +3,7 @@
  * One process hosts 1 window (standalone) or 0..N windows (--server) over a
  * single Wayland display and shared font cache. The loop waits in poll() with
  * no timeout when idle, so idle terminals and an idle server use no CPU. */
+#include <atom/draw.h>
 #include <atom/proto.h>
 #include <atom/wl.h>
 #include <tam.h>
@@ -266,6 +267,35 @@ static int header_height_for(const struct tl_session *a, int win_h)
 	return hh;
 }
 
+/* The close X, as tam-atom's window header places it: 28 logical pixels
+ * square, 4 from the right edge. This header is lower, so the square may
+ * shrink, by whole pixels on each side so that the X looks the same. */
+static struct atom_rect header_close_box(const struct tl_session *a)
+{
+	int side = (int)((28L * a->scale120 + 60) / 120);
+	int x = a->width - (int)((4L * a->scale120 + 60) / 120) - side;
+	int over = side - (a->header_h - 1);
+	int in = over > 0 ? (over + 1) / 2 : 0;
+	side -= 2 * in;
+	return (struct atom_rect){ x + in, (a->header_h - 1 - side) / 2,
+		side, side };
+}
+
+static void draw_header_close(const struct tl_session *a,
+	struct atom_buffer *b, int hh)
+{
+	struct atom_rect r = header_close_box(a);
+	if (r.w <= 0 || r.x < 0)
+		return;
+	struct atom_surface s;
+	atom_surface_init(&s, b->pixels, b->width, hh, b->width);
+	uint32_t fg = a->term.pal.fg & 0xffffffu;
+	if (!a->focused)
+		fg = (fg >> 1) & 0x7f7f7fu;
+	atom_draw_close(&s, r, a->scale120, 0xff000000u | fg, false,
+		a->ptr_on_close, a->close_btn_pressed);
+}
+
 static int footer_height_for(const struct tl_session *a, int win_h, int hh)
 {
 	if (!a->term.footer_on || a->font == NULL)
@@ -403,7 +433,8 @@ static void draw(struct tl_session *a, bool force)
 			a->applied_title : "tam-last";
 		tam_vte_render_header(a->font, &a->term.pal, b->pixels, b->width,
 			hh, a->pad, hdr_title, "tam-last v" TL_VERSION, vo, a->focused,
-			a->ptr_on_close, a->close_btn_pressed);
+			a->width - header_close_box(a).x);
+		draw_header_close(a, b, hh);
 		a->buf_header_dirty[idx] = false;
 		header_drawn = true;
 	}
@@ -1332,10 +1363,9 @@ static bool update_header_pointer(struct tl_session *a, double lx, double ly)
 		dy < (double)a->height;
 	bool on_close = false;
 	if (in_hdr) {
-		int bx = 0, by = 0, bw = 0, bh = 0;
-		tam_vte_header_close_rect(a->width, a->header_h, &bx, &by, &bw, &bh);
-		on_close = dx >= (double)bx && dx < (double)(bx + bw) &&
-			dy >= (double)by && dy < (double)(by + bh);
+		/* The whole corner presses the X, not only its square. */
+		on_close = dx >= (double)header_close_box(a).x &&
+			dx < (double)a->width;
 	}
 	bool changed = (in_hdr != a->ptr_in_header) ||
 		(in_ftr != a->ptr_in_footer) ||
