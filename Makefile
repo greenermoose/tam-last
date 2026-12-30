@@ -12,7 +12,7 @@
 # arch/dependencies.md). No pkg-config, no wayland-scanner: the Wayland code
 # is our own, in libtam (messages) and tam-atom (windows).
 
-LUA ?= lua
+LUA ?= lua5.5
 TIMING ?= 1
 export TIMING
 
