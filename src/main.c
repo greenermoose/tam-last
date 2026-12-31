@@ -77,6 +77,7 @@ struct tl_session {
 	bool follow_layout;
 	struct tam_vte_compose compose;
 	struct tl_config cfg;
+	bool explicit_config;
 	char font_path[512];
 	float pt;
 	int pad_logical;
@@ -191,6 +192,14 @@ static void on_sigterm(int sig)
 	(void)sig;
 	int saved = errno;
 	(void)!write(sig_pipe[1], "t", 1);
+	errno = saved;
+}
+
+static void on_sigusr1(int sig)
+{
+	(void)sig;
+	int saved = errno;
+	(void)!write(sig_pipe[1], "r", 1);
 	errno = saved;
 }
 
@@ -2193,10 +2202,15 @@ static int session_create(struct tl_server *srv,
 
 	tl_config_default(&a->cfg);
 	if (req->config_path != NULL && req->config_path[0] != '\0') {
+		a->explicit_config = true;
 		if (tl_config_load_file(&a->cfg, req->config_path) != 0)
 			fprintf(stderr, "tam-last: cannot read config %s\n",
 				req->config_path);
 	} else {
+		char theme_cfg[512];
+		tl_config_theme_path(theme_cfg, sizeof(theme_cfg));
+		if (theme_cfg[0] != '\0')
+			(void)tl_config_load_file(&a->cfg, theme_cfg);
 		char def_cfg[512];
 		tl_config_default_path(def_cfg, sizeof(def_cfg));
 		if (def_cfg[0] != '\0')
@@ -2620,10 +2634,35 @@ static int run_server_loop(struct tl_server *srv)
 		if (fds[1].revents & POLLIN) {
 			char drain[64];
 			ssize_t n;
+			bool reload_theme = false;
 			while ((n = read(sig_pipe[0], drain, sizeof(drain))) > 0) {
-				for (ssize_t k = 0; k < n; k++)
+				for (ssize_t k = 0; k < n; k++) {
 					if (drain[k] == 't')
 						srv->stop = true;
+					else if (drain[k] == 'r')
+						reload_theme = true;
+				}
+			}
+			if (reload_theme) {
+				struct tl_config fresh;
+				tl_config_default(&fresh);
+				char theme_cfg[512], def_cfg[512];
+				tl_config_theme_path(theme_cfg, sizeof(theme_cfg));
+				if (theme_cfg[0] != '\0')
+					(void)tl_config_load_file(&fresh, theme_cfg);
+				tl_config_default_path(def_cfg, sizeof(def_cfg));
+				if (def_cfg[0] != '\0')
+					(void)tl_config_load_file(&fresh, def_cfg);
+				for (size_t i = 0; i < srv->nsessions; i++) {
+					struct tl_session *a = srv->sessions[i];
+					if (a->explicit_config)
+						continue;
+					a->cfg.pal = fresh.pal;
+					tam_vte_term_set_palette(&a->term, &a->cfg.pal);
+					a->buf_full[0] = a->buf_full[1] = true;
+					a->buf_bar_dirty[0] = a->buf_bar_dirty[1] = true;
+					a->need_draw = true;
+				}
 			}
 			for (size_t i = 0; i < srv->nsessions; i++) {
 				if (!srv->sessions[i]->child_done)
@@ -2903,6 +2942,11 @@ int main(int argc, char **argv)
 	sa.sa_handler = on_sigchld;
 	sa.sa_flags = SA_NOCLDSTOP | SA_RESTART;
 	sigaction(SIGCHLD, &sa, NULL);
+	struct sigaction su;
+	memset(&su, 0, sizeof(su));
+	su.sa_handler = on_sigusr1;
+	su.sa_flags = SA_RESTART;
+	sigaction(SIGUSR1, &su, NULL);
 	signal(SIGPIPE, SIG_IGN);
 
 	static struct tl_server srv;

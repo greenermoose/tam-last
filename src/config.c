@@ -331,6 +331,21 @@ void tl_config_default_path(char *buf, size_t len)
 		snprintf(buf, len, "%s/.config/tam-last/tam-last.ini", home);
 }
 
+void tl_config_theme_path(char *buf, size_t len)
+{
+	if (len == 0)
+		return;
+	buf[0] = '\0';
+	const char *xdg = getenv("XDG_STATE_HOME");
+	if (xdg != NULL && xdg[0] == '/') {
+		snprintf(buf, len, "%s/tamlinux/current/theme/tam-last.ini", xdg);
+		return;
+	}
+	const char *home = getenv("HOME");
+	if (home != NULL && home[0] != '\0')
+		snprintf(buf, len, "%s/.local/state/tamlinux/current/theme/tam-last.ini", home);
+}
+
 static int load_file_depth(struct tl_config *cfg, const char *path, int depth)
 {
 	struct load_ctx ctx = { cfg, depth };

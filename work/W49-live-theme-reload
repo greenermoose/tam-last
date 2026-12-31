@@ -1,0 +1,18 @@
+W49 LIVE THEME RELOAD (0.3.31)
+
+Date: 2026-12-30
+AI harness: Antigravity CLI
+AI model: Gemini Neon (Medium)
+
+DONE
+
+  - Added tl_config_theme_path() for $XDG_STATE_HOME/tamlinux/current/theme/tam-last.ini
+    and loaded it before ~/.config/tam-last/tam-last.ini when no --config is given.
+  - Handled SIGUSR1 in the server/standalone loop to reload the active theme
+    palette into all running non-explicit-config sessions and force full redraws.
+
+CHECKED
+
+  - make test: all unit tests (test_config 81/81, test_ipc 79/79,
+    test_session_keys 48623/48623, test_modes 86/86) and headless compositor
+    check (8/8) passed.

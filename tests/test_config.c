@@ -197,5 +197,14 @@ int main(int argc, char **argv)
 	CHECK(tl_config_load_string(&cfg, "[main]\nwallpaper = bogus\n") == 0 &&
 		!cfg.wallpaper);
 
+	/* Active Tamlinux theme path respects XDG_STATE_HOME. */
+	{
+		char path[512];
+		setenv("XDG_STATE_HOME", "/tmp/tl-state-test", 1);
+		tl_config_theme_path(path, sizeof(path));
+		CHECK(strcmp(path,
+			"/tmp/tl-state-test/tamlinux/current/theme/tam-last.ini") == 0);
+	}
+
 	CHECK_DONE("test_config");
 }

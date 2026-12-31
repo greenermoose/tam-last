@@ -46,6 +46,7 @@ void tl_config_default(struct tl_config *cfg);
 /* Default path: $XDG_CONFIG_HOME/tam-last/tam-last.ini, else
  * $HOME/.config/tam-last/tam-last.ini. Empty string if neither is set. */
 void tl_config_default_path(char *buf, size_t len);
+void tl_config_theme_path(char *buf, size_t len);
 
 /* Load configuration from an INI file or string. Returns 0 on success, -1 if
  * the file could not be opened. Invalid keys/values warn and keep defaults. */
