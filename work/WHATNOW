@@ -8,6 +8,8 @@ Updated: 2026-12-30, with W48
 
 STATE
 
+  0.3.32 on dev (W50): Meta+G reaches the program in the terminal, or opens tam-last's page.
+
   0.3.30 on dev (W48): the close X is the same as in every Tamlinux program
   window. Needs libtam 0.62.0 and tam-atom 0.6.37.
 

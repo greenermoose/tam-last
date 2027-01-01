@@ -11,6 +11,8 @@
 #include <tam_uni.h>
 
 #include <errno.h>
+#include <tam_tty.h>
+#include <tam_proc.h>
 #include <fcntl.h>
 #include <langinfo.h>
 #include <locale.h>
@@ -25,8 +27,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 55
-#error "tam-last needs libtam 0.55.0 or later (libtam-vte backdrop wallpaper)"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 64
+#error "tam-last needs libtam 0.64.0 or later"
 #endif
 
 #include "tam-last/action.h"
@@ -1458,6 +1460,14 @@ static bool end_sequence(struct tl_session *a, uint32_t code, unsigned mods)
 	return true;
 }
 
+static void request_guide(void *data)
+{
+	struct tl_session *a = data;
+	if (a->pty_open && tam_tty_guide_request(a->pty.master)) return;
+	const char *argv[] = {"tam", "show", "--gui", "help/programs/tam-last.html", NULL};
+	(void)tam_spawn_detached(argv);
+}
+
 static void on_key(void *ud, uint32_t code, bool pressed)
 {
 	struct tl_session *a = ud;
@@ -2304,6 +2314,7 @@ static int session_create(struct tl_server *srv,
 	}
 	atom_wl_window_set_cursor(&a->win, ATOM_CURSOR_SHAPE_TEXT);
 	a->pty_open = true;
+	atom_wl_guide_enable(&a->win, request_guide, a);
 	a->title_check_needed = true;
 	srv->sessions[srv->nsessions++] = a;
 	return 0;
